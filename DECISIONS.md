@@ -1,0 +1,160 @@
+# Decision log
+
+Every design choice, why it was made, what else was considered, and what it costs.
+Newest at the bottom. Superseded decisions are kept and marked, not deleted.
+
+Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
+
+---
+
+## D-001: AI extracts, deterministic code resolves
+*2026-12-09, Stage 0*
+
+- **Decision**: The LLM only converts speech into a structured `Claim`. Looking up official
+  numbers and judging the claim is plain Python.
+- **Why**: LLMs are good at reading messy language and unreliable with arithmetic and facts.
+  Splitting the two makes every verdict reproducible and testable, and every error traceable
+  to one side. It also gives V2 a narrow, well-defined training task.
+- **Alternatives**: Ask an LLM "is this claim true?" with the filing in context (simpler,
+  but unauditable and non-deterministic). Retrieval-augmented generation (RAG), where the
+  model reads retrieved filing passages and answers (still lets the model state the number).
+- **Tradeoffs**: Rules must be written by hand for every spin type, and claims the schema
+  can't express are missed. We accept lower coverage for trustworthy output.
+
+## D-002: Tooling: Python 3.12+, uv, ruff, mypy --strict, pytest, Pydantic v2
+*2026-12-09, Stage 0*
+
+- **Decision**: uv for environments and a committed lockfile; ruff for lint + format; strict
+  mypy; Pydantic v2 for all data models; CI on Python 3.12 and 3.13.
+- **Why**: uv is fast and produces reproducible installs (`uv.lock`). Strict typing catches
+  unit/field mix-ups early. Pydantic validates data at runtime *and* exports JSON Schema,
+  which we send to the LLM as the required output format.
+- **Alternatives**: pip + requirements.txt (no lockfile by default); Poetry (slower);
+  dataclasses (no runtime validation, no JSON Schema export).
+- **Tradeoffs**: Strict mypy is slower to write against. uv is newer than pip.
+
+## D-003: One schema package is the contract; models are strict and frozen
+*2026-12-09, Stage 0*
+
+- **Decision**: `spincheck.schema` holds `Claim`, `Verdict`, `Citation`, `FiscalPeriod`.
+  All models reject unknown fields and are immutable. Closed sets are enums.
+- **Why**: Extraction, resolution, eval, and V2 training all read and write the same
+  objects. Rejecting unknown fields means an LLM can't sneak in an `official_value`. Enums
+  turn accuracy into exact matching, and give a small model a fixed vocabulary to learn.
+- **Alternatives**: Free-text metric names (more flexible, impossible to score reliably).
+- **Tradeoffs**: Adding a metric means a schema change. A `schema_version` field and the
+  `OTHER` metric soften this.
+
+## D-004: Spoken number and scale stored separately
+*2026-12-09, Stage 0*
+
+- **Decision**: `ClaimValue` stores `number=51.2, scale=billion`, not `51200000000`.
+  Code computes `base_value`.
+- **Why**: The model copies what was said instead of doing multiplication, which is where
+  models (especially small V2 models) make silly errors.
+- **Alternatives**: Base units only (one field, but asks the model to do arithmetic).
+- **Tradeoffs**: One extra field to get right.
+
+## D-005: Segment is a free string for now
+*2026-12-09, Stage 0*
+
+- **Decision**: `Claim.segment` is a string (or null for the whole company), to be validated
+  against a per-company list in `config/companies.yaml` from Stage 2.
+- **Why**: Segments differ by company (NVIDIA's "Data Center", Apple's "Services").
+  A single global enum would be large and constantly changing.
+- **Alternatives**: Global enum (strict but brittle).
+- **Tradeoffs**: Validation happens outside the schema, in company config.
+
+## D-006: Open-weight model with a permissive license, served via OpenRouter
+*2026-12-09, Stage 0*
+
+- **Decision**: Claim extraction uses an open-weight model accessed through OpenRouter's
+  OpenAI-compatible API, behind our own `LLMClient` interface. Default model:
+  **Qwen3-235B-A22B-Instruct-2507** (`qwen/qwen3-235b-a22b-2507`), licensed Apache 2.0.
+  Set in `.env` as `LLM_MODEL`, so it can change without code changes.
+- **Why**:
+  - V1 outputs become V2 training data. Some commercial API terms restrict using outputs to
+    train competing models. An Apache-2.0 model's outputs carry no such restriction.
+  - Llama models were considered but not chosen: the Llama 3.x community license adds
+    conditions on models trained with Llama outputs (naming and attribution). Apache 2.0
+    does not.
+  - Qwen3-235B-A22B-Instruct-2507 supports JSON-schema structured output on OpenRouter, and
+    its non-"thinking" instruct variant is faster and cheaper for extraction.
+  - Qwen also publishes small models (under 1B to 4B), so the V2 student and the V1 teacher
+    can share a family and a chat format.
+  - OpenRouter gives one key for many models and hosts, so swapping models for a
+    benchmark is a config change.
+- **Alternatives**: Together AI directly (fine, fewer models); a frontier closed model
+  (likely more accurate, but output-use restrictions); newer Qwen releases such as Qwen3.8
+  27B (candidates to benchmark once their license is confirmed on the model card).
+- **Tradeoffs**: Possibly lower extraction accuracy than frontier models; that gap is
+  measured by the eval harness rather than assumed. OpenRouter adds a middle layer whose
+  hosting providers vary: we will request only providers that support structured output and
+  don't store or train on prompts (OpenRouter's provider routing preferences). We avoid
+  `:free` model variants, whose hosts may log prompts.
+
+## D-007: Transcript policy
+*2026-12-09, Stage 0*
+
+- **Decision**: Third-party transcripts are stored only in gitignored `data/`. The committed
+  gold set holds only short quotes and offsets. NVIDIA's CFO Commentary (a public SEC filing)
+  is used for prepared remarks where possible. Public demos use our own Whisper
+  transcription of webcast audio.
+- **Why**: Transcripts from news sites are copyrighted; SEC filings and our own transcriptions
+  are not a licensing problem.
+- **Tradeoffs**: Others can't reproduce the eval without getting the transcripts themselves.
+  Offsets are tied to one transcript version, so the loader must normalize text consistently.
+
+## D-008: Citations are required by the schema, not by convention
+*2026-12-09, Stage 0*
+
+- **Decision**: A `Verdict` with status verified / misleading / false, or with any flag, fails
+  validation without at least one `Citation`. `misleading` requires at least one flag.
+- **Why**: "Every flag must cite its exact source" is a core requirement. Enforcing it in
+  the data model makes it impossible to forget in any code path.
+- **Tradeoffs**: Resolver code must always build citations, even in quick experiments.
+
+## D-009: "Unspecified" accounting basis is a first-class value
+*2026-12-09, Stage 0*
+
+- **Decision**: `Basis` has `gaap`, `non_gaap`, and `unspecified`. For unspecified claims,
+  the resolver checks both and flags a non-GAAP gap if only the adjusted number fits.
+- **Why**: Executives often say "gross margin was 73.5%" without saying it's non-GAAP. Forcing
+  the model to guess would hide exactly the spin we want to catch.
+
+## D-010: First test case is NVIDIA fiscal 2026 Q3
+*2026-12-09, Stage 0*
+
+- **Decision**: Build the pipeline end to end on NVIDIA's Q3 FY2026 call first.
+- **Why**: Non-calendar fiscal year from day one; all follow-up filings exist; a prior outlook
+  to test guidance checks; CFO Commentary on EDGAR.
+- **Alternatives**: AMD (simpler calendar, so less coverage); the latest quarter (follow-up
+  10-Q may not be filed yet).
+- **Tradeoffs**: An unusually strong quarter may have few false claims, so the gold set may
+  need examples from other quarters to cover every spin type.
+
+## D-011: SEC rate limit defaults to 5 requests/second, hard cap 10
+*2026-12-09, Stage 0*
+
+- **Decision**: `SEC_MAX_REQUESTS_PER_SECOND` defaults to 5; config rejects anything above 10.
+  A User-Agent with a name and an email is required to start.
+- **Why**: SEC's fair-access policy publishes 10 req/s as the ceiling and can block clients
+  that exceed it. Half the limit leaves headroom; with caching, speed barely matters.
+
+## D-012: CI never touches the network
+*2026-12-09, Stage 0*
+
+- **Decision**: Tests that need SEC or an LLM are marked `network` and skipped in CI. Unit
+  tests use small saved responses in `tests/fixtures/`.
+- **Why**: CI must be fast, deterministic, and need no secrets.
+- **Tradeoffs**: Fixtures can drift from the live API; network tests are run locally before
+  each stage is marked done.
+
+## D-013: Gold eval set before the extractor; audio is a stretch goal
+*2026-12-09, Stage 0*
+
+- **Decision**: The hand-checked gold set (Stage 7) is built before claim extraction
+  (Stage 8). Audio transcription (Stage 11) is a V1 stretch goal; V1 is done at Stage 10.
+- **Why**: A gold set built after seeing extractor output tends to match the extractor's
+  mistakes. Audio adds a second error source (transcription) that would muddy V1's
+  measurements.
