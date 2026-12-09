@@ -25,9 +25,13 @@ class Settings(BaseSettings):
     @field_validator("sec_user_agent")
     @classmethod
     def _user_agent_has_contact(cls, v: str) -> str:
-        # SEC asks automated clients to identify themselves with a contact email.
-        if not _EMAIL.search(v):
-            raise ValueError("SEC_USER_AGENT must include a contact email, e.g. 'Name a@b.com'")
-        if len(v.split()) < 2:
-            raise ValueError("SEC_USER_AGENT must include a name as well as an email")
-        return v
+        return validate_user_agent(v)
+
+
+def validate_user_agent(v: str) -> str:
+    """SEC asks automated clients to identify themselves with a name and a contact email."""
+    if not _EMAIL.search(v):
+        raise ValueError("SEC_USER_AGENT must include a contact email, e.g. 'Name a@b.com'")
+    if len(v.split()) < 2:
+        raise ValueError("SEC_USER_AGENT must include a name as well as an email")
+    return v

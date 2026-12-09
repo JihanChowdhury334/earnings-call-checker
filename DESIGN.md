@@ -162,6 +162,8 @@ an XBRL fact (concept, period, dimensions), a table cell (table, row, column), o
 
 **V1 is done when stages 0–10 pass on transcripts.** Stage 11 is a stretch goal.
 
+**Progress**: Stage 0 done. Stage 1 done (live check against SEC passed 2026-12-09).
+
 ### First test case
 
 NVIDIA, fiscal 2026 Q3 (quarter ended late October 2025). Chosen because the fiscal year

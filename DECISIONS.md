@@ -158,3 +158,57 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
 - **Why**: A gold set built after seeing extractor output tends to match the extractor's
   mistakes. Audio adds a second error source (transcription) that would muddy V1's
   measurements.
+
+## D-014: One EDGAR client is the only code that talks to SEC
+*2026-12-09, Stage 1*
+
+- **Decision**: All SEC traffic goes through `EdgarClient`, which refuses non-SEC hosts and
+  non-HTTPS URLs, and refuses to start without a User-Agent containing a name and email.
+- **Why**: Rate limits and caching only work if nothing bypasses them. One choke point also
+  makes testing easy: swap the network for a fake and every caller is covered.
+- **Alternatives**: Third-party EDGAR libraries (e.g. `edgartools`, `sec-edgar-downloader`).
+  Useful, but they hide the rate-limit and cache behavior we need to explain and control.
+- **Tradeoffs**: We write and maintain ~150 lines ourselves.
+
+## D-015: Rate limiting by spacing, not bursts
+*2026-12-09, Stage 1*
+
+- **Decision**: Request starts are spaced at least `1 / rate` seconds apart (0.2 s at 5/s).
+- **Why**: A "5 per second" bucket that allows bursts can still put 10 requests in one
+  rolling second across a boundary. Spacing guarantees we stay under SEC's limit in every
+  window. With caching, we make few requests anyway, so the lost speed doesn't matter.
+- **Alternatives**: Token bucket (allows bursts); fixed one-second windows (edge bursts).
+
+## D-016: Cache rules: filed documents forever, API summaries for 24 hours
+*2026-12-09, Stage 1*
+
+- **Decision**: URLs under `/Archives/edgar/data/` (filed documents) are cached forever.
+  Everything else (submissions, companyfacts) is refetched after 24 hours (`ttl`).
+  An `offline` mode never touches the network and serves whatever is cached, however old.
+- **Why**: A filed document never changes after it is accepted; a new version is a new
+  filing with a new accession number. The API summaries do change when new filings arrive.
+  Offline mode makes eval runs reproducible: same cache, same inputs, same results.
+- **Alternatives**: HTTP conditional requests (ETag / If-Modified-Since): saves bandwidth
+  but still costs a request against the rate limit; can be added later.
+- **Tradeoffs**: Within 24 hours, a just-filed 10-Q may not appear in a cached submissions
+  index. Set a shorter `ttl` on earnings day.
+
+## D-017: Cache files named by URL hash
+*2026-12-09, Stage 1*
+
+- **Decision**: Each response is stored as `<cache>/<host>/<hash[:2]>/<sha256(url)>.body`
+  plus a `.meta.json` file recording the URL, fetch time, and content type. Writes are atomic
+  (write to a temp file, then rename).
+- **Why**: Mirroring URL paths as folders breaks when one URL is a prefix of another (a
+  filing folder vs. a file inside it) and needs escaping for query strings. Hashes are always
+  valid filenames. Atomic writes mean a crash can't leave a half-written file that looks valid.
+- **Tradeoffs**: The cache isn't browsable by eye; the `.meta.json` files say what each is.
+
+## D-018: Retry policy
+*2026-12-09, Stage 1*
+
+- **Decision**: Retry on 429, 500, 502, 503, 504 and dropped connections, up to 4 attempts,
+  waiting 1 s, 2 s, 4 s (or the server's numeric `Retry-After`, capped at 60 s). Never retry
+  403 or 404. Errors are never cached.
+- **Why**: Those statuses are temporary by nature. SEC returns 403 for a bad User-Agent or
+  after abuse, so retrying would make it worse; the error message says what to check.

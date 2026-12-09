@@ -15,7 +15,7 @@ SpinCheck does not predict stock prices or give buy/sell signals. It only checks
 
 ## Status
 
-Version 1 in progress. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
+Version 1 in progress: stages 0–1 of 10 complete. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
 [DECISIONS.md](DECISIONS.md) for the reasoning behind each design choice, and
 [FAILURES.md](FAILURES.md) for failure cases found so far.
 
