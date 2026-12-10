@@ -98,9 +98,10 @@ def cmd_guidance(args: argparse.Namespace) -> int:
             else f"~{_fmt(g.midpoint, g.unit)}"
         )
         actual = _fmt(o.actual, g.unit) if o.actual is not None else "n/a"
+        issued = o.record.issued_in
         print(
             f"| {g.target.label()} | {g.metric.value} | {g.basis.value} | {guided} | {actual} | "
-            f"{o.position} | FY{o.record.issued_in.fiscal_year} Q{o.record.issued_in.fiscal_quarter} | "
+            f"{o.position} | FY{issued.fiscal_year} Q{issued.fiscal_quarter} | "
             f"[release]({o.record.citation.document_url}) |"
         )
     revisions = [r for r in history.revisions() if r.direction != "unchanged"]
