@@ -116,3 +116,23 @@ became a regression test says so.
   and `GuidanceItem.approximate` is set. Stage 9 rules should judge approximate guidance by
   the size of the difference, not by position. Revisit with a stated tolerance if needed.
 - Regression test: none yet (stage 9)
+
+## F-011: Derived and directly reported values can differ by a few million
+- Found: 2026-12-10, stage 7 drafting
+- Case: NVDA FY2025 Q3 operating cash flow: $17,629M in the FY2026 Q3 press release,
+  $17,627M derived from XBRL (nine-month minus six-month figures).
+- What happened: Two official sources differ by $2M.
+- Root cause: Year-to-date figures are each rounded to millions (and may be slightly revised
+  in later filings), so their difference can be off by a few million.
+- Handling: Mitigated. Directly reported quarterly values are preferred over derived ones;
+  derivations are labeled (`derivation`) so the resolver can allow a small tolerance.
+- Regression test: none (documented behavior)
+
+## F-012: Deriving a quarter crashed for the earliest fiscal year on file
+- Found: 2026-12-10, stage 7 drafting (checking "record revenue" across all quarters)
+- Case: NVDA FY2021 Q3 operating cash flow
+- What happened: `KeyError: FY2021 Q1 predates the filings loaded`.
+- Root cause: The YTD-difference derivation asks the calendar for Q1 of the same fiscal year,
+  which isn't in the filing history we load.
+- Handling: Fixed. Missing calendar periods now mean "no value" instead of an error.
+- Regression test: `tests/unit/sources/test_xbrl.py::TestNvidiaQuarters::test_earliest_quarters_on_file_do_not_crash`

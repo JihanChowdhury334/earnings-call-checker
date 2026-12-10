@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 
 from spincheck.config import Settings
+from spincheck.evaluation.gold import load_gold
+from spincheck.evaluation.review import render_sheet
 from spincheck.official import OfficialData
 from spincheck.schema import Unit
 from spincheck.sources.edgar.client import EdgarClient
@@ -147,6 +149,16 @@ def cmd_transcript(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gold_review(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    records = load_gold(path)
+    out = Path(args.out) if args.out else Path("eval/review") / f"{path.stem}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render_sheet(path.stem, records), encoding="utf-8")
+    print(f"{len(records)} claims -> {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="spincheck", description="Earnings-call fact-checker")
     p.add_argument("--offline", action="store_true", help="use only cached SEC data")
@@ -174,6 +186,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--file", help="plain-text transcript; default: NVIDIA CFO commentary")
     t.add_argument("--role", action="append", default=[], help='e.g. --role "Jensen Huang=CEO"')
     t.set_defaults(func=cmd_transcript)
+
+    gr = sub.add_parser("gold-review", help="render a gold JSONL file as a Markdown review sheet")
+    gr.add_argument("file", help="e.g. eval/gold/NVDA-FY2026-Q3.jsonl")
+    gr.add_argument("--out", help="default: eval/review/<name>.md")
+    gr.set_defaults(func=cmd_gold_review)
 
     args = p.parse_args(argv)
     result: int = args.func(args)

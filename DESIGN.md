@@ -162,7 +162,7 @@ an XBRL fact (concept, period, dimensions), a table cell (table, row, column), o
 
 **V1 is done when stages 0–10 pass on transcripts.** Stage 11 is a stretch goal.
 
-**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted, waiting on hand review.
+**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted: 47 real claims from the NVDA Q3 FY26 CFO Commentary plus 7 synthetic spin cases (`eval/gold/`), with review sheets in `eval/review/`. Waiting on hand review and a full call transcript for Q&A claims.
 
 ### First test case
 

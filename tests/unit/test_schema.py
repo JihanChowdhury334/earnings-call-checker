@@ -133,6 +133,16 @@ class TestClaim:
         with pytest.raises(ValidationError, match="guidance_range"):
             Claim(**claim_kwargs(guidance_range=rng))
 
+    def test_direction_matching_the_change(self) -> None:
+        change = {"kind": "change_pct", "number": 20, "unit": "percent"}
+        claim = Claim(**claim_kwargs(value=change, direction="up"))
+        assert claim.direction is not None and claim.direction.value == "up"
+
+    def test_direction_contradicting_the_change_rejected(self) -> None:
+        change = {"kind": "change_pct", "number": 20, "unit": "percent"}
+        with pytest.raises(ValidationError, match="direction"):
+            Claim(**claim_kwargs(value=change, direction="down"))
+
     def test_inverted_guidance_range_rejected(self) -> None:
         with pytest.raises(ValidationError):
             GuidanceRange(low=2, high=1, unit=Unit.USD)

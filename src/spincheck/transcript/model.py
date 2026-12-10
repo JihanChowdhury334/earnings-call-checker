@@ -31,6 +31,7 @@ class SourceKind(StrEnum):
     SEC_FILING = "sec_filing"  # e.g. NVIDIA's CFO Commentary (8-K Exhibit 99.2): public
     THIRD_PARTY = "third_party"  # licensed/copyrighted transcript: data/ only, never committed
     ASR = "asr"  # our own speech-to-text of the webcast audio
+    SYNTHETIC = "synthetic"  # written by us to test spin rules; never said on a call
 
 
 class TranscriptSource(StrictModel):

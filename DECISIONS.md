@@ -409,3 +409,62 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   use only cached SEC data.
 - **Why**: Each stage's output can be inspected and hand-checked without writing code, which
   is how the stage 7 review sheet and the demo will be produced.
+
+## D-036: Claims record the stated direction of a change
+*2026-12-10, Stage 7*
+
+- **Decision**: `Claim.direction` (up / down / flat) is stored separately from the number.
+  A direction that contradicts the sign of the number is rejected.
+- **Why**: Executives often give a direction without a number ("increased sequentially"),
+  and "down 1%" is said with a positive number. Keeping direction separate lets both be
+  checked, and makes the cherry-picking rule (D-039) simple.
+- **Tradeoffs**: One more field for the extraction model to fill in.
+
+## D-037: One atomic claim per checkable fact; guidance uses the midpoint
+*2026-12-10, Stage 7*
+
+- **Decision**: "Revenue was a record $57.0 billion, up 62% from a year ago and up 22%
+  sequentially" becomes four claims (level, Y/Y, Q/Q, record) that share the same quote.
+  Guidance like "$65.0 billion, plus or minus 2%" is stored as the value with the hedge
+  words; `guidance_range` is used only when both ends are said ("between 71% and 72%").
+- **Why**: Each claim gets its own verdict, so one wrong number in a sentence doesn't hide
+  three right ones, and scoring is per fact. Storing what was *said* (not a computed range)
+  keeps extraction a copying task.
+- **Tradeoffs**: Quotes repeat across claims; spans are sentence-level, not word-level.
+
+## D-038: Gold-set verdicts are judged against V1's sources; synthetic cases are separate
+*2026-12-10, Stage 7*
+
+- **Decision**: A gold record's expected verdict is the correct one given the press release,
+  CFO Commentary, XBRL and guidance history. Synthetic spin cases (sentences we wrote,
+  checked against real filings) live in their own file, are marked `synthetic`, and quote a
+  committed text file in `eval/synthetic/`. Every record starts as `draft` and only counts in
+  scores after a person marks it `verified` or `corrected`.
+- **Why**: Real CFO commentary is lawyered and has almost no spin, so without synthetic cases
+  the spin rules would be untested. Keeping them apart means real-world accuracy is never
+  inflated by examples we wrote ourselves. Human review makes the answer key trustworthy.
+- **Tradeoffs**: Synthetic cases can be easier than real spin; the full call transcript's
+  Q&A is needed for realistic cases.
+
+## D-039: Cherry-picking needs the omitted comparison to move the other way, materially
+*2026-12-10, Stage 7*
+
+- **Decision**: Flag `cherry_picked_comparison` only when a speaker quotes one standard
+  comparison (Y/Y or Q/Q) and the other one moved in the opposite direction by at least 2%
+  (relative) or 0.5 points (margins).
+- **Why**: Quoting only year-over-year growth is normal. It's spin when the other comparison
+  tells the opposite story, e.g. "gross margin up 12 points sequentially" when it fell 2.7
+  points from a year ago. The threshold stops a −0.5% wobble from counting.
+- **Tradeoffs**: Thresholds are judgment calls; they're constants so the eval can tune them.
+
+## D-040: "Guidance cut" includes next-quarter guidance below the previous outlook
+*2026-12-10, Stage 7*
+
+- **Decision**: Flag `guidance_cut` when a forecast is lower than the last forecast for the
+  same period (a revision) *or* the next-quarter outlook for a margin or rate is materially
+  below the previous quarter's outlook (a step down), and the speaker doesn't acknowledge it.
+- **Why**: A revision is the textbook cut, but companies rarely revise quarterly guidance
+  mid-quarter. Guiding gross margin 2.5 points lower than last time, without comment, is the
+  same kind of quiet bad news.
+- **Tradeoffs**: Revenue and expense guidance naturally step up as a company grows, so
+  steps are only used for margins and rates. "Acknowledged" is judged from the same turn.

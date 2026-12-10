@@ -100,6 +100,14 @@ class Approximation(StrEnum):
     AT_MOST = "at_most"  # "under", "less than", "up to"
 
 
+class Direction(StrEnum):
+    """Stated direction of a change: "increased sequentially", "down 1%"."""
+
+    UP = "up"
+    DOWN = "down"
+    FLAT = "flat"
+
+
 class Section(StrEnum):
     PREPARED_REMARKS = "prepared_remarks"
     QA = "qa"
@@ -191,6 +199,7 @@ class Claim(StrictModel):
     period_raw: str | None = None  # "this quarter", "the fourth quarter"
     value: ClaimValue | None = None
     comparison: Comparison = Field(default_factory=Comparison)
+    direction: Direction | None = None  # for changes, with or without a number
     guidance_range: GuidanceRange | None = None
     hedge_words: list[str] = Field(default_factory=list)
     approximation: Approximation = Approximation.EXACT
@@ -214,4 +223,14 @@ class Claim(StrictModel):
             raise ValueError("guidance_range is only valid on guidance claims")
         if self.hedge_words and self.approximation == Approximation.EXACT:
             raise ValueError("hedge_words present but approximation is exact")
+        if (
+            self.direction is not None
+            and self.value is not None
+            and self.value.kind != ValueKind.LEVEL
+        ):
+            n = self.value.number
+            if (self.direction == Direction.UP and n < 0) or (
+                self.direction == Direction.DOWN and n > 0
+            ):
+                raise ValueError("direction contradicts the sign of the change")
         return self

@@ -121,7 +121,10 @@ class XbrlFinancials:
         self.as_of = as_of
 
     def quarter(self, metric: Metric, fy: int, fq: int) -> OfficialValue | None:
-        q = self.calendar.quarter(fy, fq)
+        try:
+            q = self.calendar.quarter(fy, fq)
+        except KeyError:
+            return None
         if q.source != "filing":
             return None  # not reported yet
         return self._quarter_value(metric, q)
@@ -159,9 +162,12 @@ class XbrlFinancials:
         self, metric: Metric, d: ConceptMetric, q: FiscalQuarter
     ) -> OfficialValue | None:
         """Quarter = YTD through this quarter - YTD through the previous quarter."""
-        fy_start = self.calendar.quarter(q.fiscal_year, 1).start
         if q.fiscal_quarter == 1:
             return None
+        try:
+            fy_start = self.calendar.quarter(q.fiscal_year, 1).start
+        except KeyError:
+            return None  # the fiscal year starts before the filings we have (F-012)
         prev_end = q.start - timedelta(days=1)
         for concept in d.concepts:
             ytd = self.facts.lookup(

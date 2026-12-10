@@ -106,6 +106,13 @@ class TestNvidiaQuarters:
         assert concepts == {"us-gaap:GrossProfit", "us-gaap:Revenues"}
         assert all(c.document_url.endswith("-index.htm") for c in cites)
 
+    def test_earliest_quarters_on_file_do_not_crash(self) -> None:
+        # F-012: deriving needs Q1 of the same fiscal year, which may predate our filings.
+        c = calendar("NVDA")
+        for q in c.quarters:
+            nvda().quarter(Metric.OPERATING_CASH_FLOW, q.fiscal_year, q.fiscal_quarter)
+        assert nvda().quarter(Metric.REVENUE, 2010, 1) is None
+
     def test_unfiled_quarter_returns_none(self) -> None:
         assert nvda().quarter(Metric.REVENUE, 2027, 4) is None
 

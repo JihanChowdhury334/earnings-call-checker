@@ -15,7 +15,7 @@ SpinCheck does not predict stock prices or give buy/sell signals. It only checks
 
 ## Status
 
-Version 1 in progress: stages 0–6 of 10 complete. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
+Version 1 in progress: stages 0–6 of 10 complete, stage 7 (gold set) in review. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
 [DECISIONS.md](DECISIONS.md) for the reasoning behind each design choice, and
 [FAILURES.md](FAILURES.md) for failure cases found so far.
 
@@ -37,6 +37,7 @@ uv run spincheck release NVDA FY2026-Q3 --doc EX-99.2   # NVIDIA's CFO commentar
 uv run spincheck guidance NVDA                 # guidance vs. actual, as a Markdown table
 uv run spincheck transcript NVDA-FY2026-Q3     # load a call transcript (default: CFO commentary)
 uv run spincheck transcript NVDA-FY2026-Q3 --file data/raw/nvda_q3fy26.txt
+uv run spincheck gold-review eval/gold/NVDA-FY2026-Q3.jsonl  # gold set -> Markdown review sheet
 ```
 
 Add `--offline` to use only cached SEC data.

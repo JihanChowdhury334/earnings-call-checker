@@ -158,6 +158,37 @@ class EarningsDocument:
             TextLocator(quote=item.sentence, char_start=item.char_start, char_end=item.char_end)
         )
 
+    def find_cell(
+        self, title_contains: str, row_label: str, column_contains: str
+    ) -> tuple[ParsedTable, TableValue]:
+        """Look up one table cell directly, e.g. ('BALANCE SHEETS', 'Inventories', 'October 26')."""
+        for table in self.tables:
+            if title_contains.casefold() not in table.title.casefold():
+                continue
+            hits = table.find(row_label, column_contains)
+            if hits:
+                return table, hits[0]
+        raise KeyError(
+            f"no cell {row_label!r} / {column_contains!r} in a table like {title_contains!r}"
+        )
+
+    def cell_value(self, table: ParsedTable, v: TableValue) -> float:
+        """The cell in base units: tables 'in millions' are scaled; percents and EPS are not."""
+        if (
+            v.suffix in ("%", "pts", "pt")
+            or table.scale is None
+            or "per share" in v.row_label.lower()
+        ):
+            return v.number
+        return v.number * table.scale
+
+    def cell_citation(self, table: ParsedTable, v: TableValue) -> Citation:
+        return self._citation(
+            TableLocator(
+                table_title=table.title, row_label=v.row_label, column_label=v.column_label
+            )
+        )
+
     def find(
         self,
         metric: Metric,

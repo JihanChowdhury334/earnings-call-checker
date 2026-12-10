@@ -141,6 +141,24 @@ class TestQ3Fy26CfoCommentary:
         assert d.fact_citation(f).source_type is SourceType.CFO_COMMENTARY
 
 
+class TestCellLookup:
+    def test_find_cell_value_and_citation(self) -> None:
+        doc = release("NVDA", 2026, 3)
+        table, v = doc.find_cell("Summary / Non-GAAP", "Operating expenses", "Q3 FY26")
+        assert doc.cell_value(table, v) == 4_215e6
+        loc = doc.cell_citation(table, v).locator
+        assert loc.kind == "table" and loc.row_label == "Operating expenses"
+
+    def test_percent_cells_are_not_scaled(self) -> None:
+        doc = release("NVDA", 2026, 3)
+        table, v = doc.find_cell("Summary / GAAP", "Gross margin", "Q3 FY26")
+        assert doc.cell_value(table, v) == 73.4
+
+    def test_missing_cell_raises(self) -> None:
+        with pytest.raises(KeyError):
+            release("NVDA", 2026, 3).find_cell("Summary / GAAP", "Vibes", "Q3 FY26")
+
+
 class TestOutlook:
     def test_q3_fy26_outlook_for_q4(self) -> None:
         d = release("NVDA", 2026, 3)
