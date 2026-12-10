@@ -108,9 +108,11 @@ def cmd_guidance(args: argparse.Namespace) -> int:
     if revisions:
         print("\nRevisions of the same target:")
         for r in revisions:
+            item = r.later.item
+            when = f"{r.earlier.issued_on} -> {r.later.issued_on}"
             print(
-                f"- {r.later.item.metric.value} {r.later.item.basis.value} {r.later.item.target.label()}: "
-                f"{r.direction} by {r.midpoint_change:+.2f} ({r.earlier.issued_on} -> {r.later.issued_on})"
+                f"- {item.metric.value} {item.basis.value} {item.target.label()}: "
+                f"{r.direction} by {r.midpoint_change:+.2f} ({when})"
             )
     return 0
 
@@ -139,9 +141,8 @@ def cmd_transcript(args: argparse.Namespace) -> int:
     print(f"{t.call_id}: {len(t.turns)} turns, {len(t.text):,} characters ({t.source.kind.value})")
     for turn in t.turns:
         preview = t.turn_text(turn.index)[:70].replace("\n", " ")
-        print(
-            f"  [{turn.index}] {turn.section.value:16} {turn.speaker.name} ({turn.speaker.role}): {preview}..."
-        )
+        who = f"{turn.speaker.name} ({turn.speaker.role})"
+        print(f"  [{turn.index}] {turn.section.value:16} {who}: {preview}...")
     print(f"saved to {path}")
     return 0
 
