@@ -107,3 +107,12 @@ became a regression test says so.
   If such statements matter for guidance-cut checks, revisit with an explicit mapping
   (e.g. low/mid/high-30s → 30–33/34–36/37–39) and log it as a decision.
 - Regression test: none
+
+## F-010: Approximate guidance has no range, so "within" is rarely true
+- Found: 2026-12-10, stage 5
+- Case: "GAAP operating expenses are expected to be approximately $6.7 billion."
+- What happened: low = high = midpoint, so almost every actual is "above" or "below".
+- Handling: Mitigated. `vs_midpoint` (percent difference) is reported alongside `position`,
+  and `GuidanceItem.approximate` is set. Stage 9 rules should judge approximate guidance by
+  the size of the difference, not by position. Revisit with a stated tolerance if needed.
+- Regression test: none yet (stage 9)

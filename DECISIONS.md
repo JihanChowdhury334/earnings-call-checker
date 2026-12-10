@@ -341,3 +341,28 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   layout surprises that hand-written samples miss (every failure in F-005 to F-008 came from
   real documents). Compressed fixtures keep CI offline (D-012).
 - **Tradeoffs**: Fixtures are a snapshot; new layouts need new fixtures.
+
+## D-030: Guidance outcomes are judged against the target quarter's own press release
+*2026-12-10, Stage 5*
+
+- **Decision**: A forecast for quarter N+1 (from quarter N's release) is compared with the
+  number in quarter N+1's release, on the same basis (GAAP vs non-GAAP). "Within" allows the
+  actual's printed rounding at the range edges.
+- **Why**: That is what the company and analysts compare on the call, and it's available the
+  same day. XBRL agrees with the release (stage 4 cross-check), so either works; the release
+  also covers non-GAAP, which XBRL doesn't.
+
+## D-031: Revisions vs. steps
+*2026-12-10, Stage 5*
+
+- **Decision**: Two separate signals:
+  - **Revision**: the same target period forecast more than once (NVIDIA's FY2027 tax rate:
+    17–19% in Feb 2026, 16–18% from May 2026). A lowered revision is a guidance cut.
+  - **Step**: next-quarter guidance compared with the previous quarter's guidance (non-GAAP
+    gross margin guided at 74.0% for FY2027 Q3, then 71.5% for Q4). Not a cut, but context
+    for claims like "margins remain stable".
+- **Why**: NVIDIA only guides one quarter ahead, so true same-period revisions are rare;
+  without steps, the guidance-cut check would almost never fire for NVIDIA. Keeping the two
+  apart stops us from calling a normal step a "cut".
+- **Tradeoffs**: Steps need judgment in stage 9 (a lower forecast can be explained on the
+  call, which is not spin).
