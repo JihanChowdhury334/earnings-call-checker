@@ -284,3 +284,60 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   `Revenues`; Apple, AMD: `RevenueFromContractWithCustomerExcludingAssessedTax`), handled by
   trying concepts in order.
 - **Alternatives**: `config/metrics.yaml` as originally planned in DESIGN.md (no formulas).
+
+## D-025: "Plus or minus X%" on a rate means percentage points
+*2026-12-10, Stage 4*
+
+- **Decision**: For dollar forecasts, "plus or minus 2%" is relative ($65.0B ± 2% = $63.7B to
+  $66.3B). For forecasts that are themselves percentages ("tax rate of 17.0%, plus or minus
+  1%"), the tolerance is read as percentage points (16.0% to 18.0%). "Basis points" are
+  always points (50 bps = 0.5 points).
+- **Why**: A relative reading (17% × 1% = ±0.17 points) is not how companies or analysts read
+  tax-rate guidance, and NVIDIA's later releases state the same ranges explicitly as
+  "between 16.0% and 18.0%".
+- **Tradeoffs**: An interpretation, written down here so it can be challenged. Ambiguous
+  phrasing in other companies' releases should be logged in FAILURES.md if found.
+
+## D-026: Parse SEC tables by rebuilding the column grid
+*2026-12-10, Stage 4*
+
+- **Decision**: Expand every cell's `colspan` into absolute grid positions; glue split cells
+  (`$` | `57,006`, `22` | `%`) back into one value; label each value with all header cells
+  directly above it ("Three Months Ended" + "October 26," + "2025"). Tables without headers
+  that directly follow another table are page-break continuations and inherit its columns.
+- **Why**: Workiva-generated filings split values across cells and stack headers over
+  multiple rows; reading cells left-to-right mislabels columns. The grid makes the citation
+  "table, row, column" exact.
+- **Alternatives**: `pandas.read_html` (loses the split cells and header stacking); an LLM
+  reading tables (violates D-001).
+
+## D-027: Every release value carries its printed precision; unknown units are refused
+*2026-12-10, Stage 4*
+
+- **Decision**: Each `ReleaseFact` stores `precision` = half of its last printed digit in
+  base units ("$115.8" billions → ±$0.05B). Values in tables whose scale ("in millions") can't
+  be found are dropped, not guessed.
+- **Why**: From FY2027 NVIDIA prints its summary table in billions with one decimal, so
+  "$115.8B" vs XBRL's $115,844M is a rounding difference, not an error (F-008). The rounding
+  rules in stage 9 need to know how precise the official number is. A wrong scale would
+  produce errors of 1,000x; refusing is safer.
+
+## D-028: Store company-stated changes, but don't trust them as ground truth
+*2026-12-10, Stage 4*
+
+- **Decision**: The "Q/Q" and "Y/Y" columns are stored as `change_pct` / `change_pp` facts
+  with their comparison type. The resolver (stage 9) computes changes from the levels itself
+  and uses the stated ones as a cross-check and citation.
+- **Why**: The company's own percentages are rounded and are part of the narrative we're
+  checking; computing from levels keeps the checker independent.
+
+## D-029: Real SEC documents are committed as compressed test fixtures
+*2026-12-10, Stage 4*
+
+- **Decision**: `tests/fixtures/` holds gzipped copies of the SEC documents the tests use
+  (submissions and companyfacts trimmed to needed fields; 11 NVIDIA earnings releases; one
+  CFO commentary; one filing index). About 300 KB total.
+- **Why**: SEC filings are public records, and testing against the real documents catches
+  layout surprises that hand-written samples miss (every failure in F-005 to F-008 came from
+  real documents). Compressed fixtures keep CI offline (D-012).
+- **Tradeoffs**: Fixtures are a snapshot; new layouts need new fixtures.

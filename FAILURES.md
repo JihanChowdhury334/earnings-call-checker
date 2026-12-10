@@ -61,3 +61,49 @@ became a regression test says so.
 - Root cause: Companies restate per-share figures for splits.
 - Handling: Fixed by policy D-022 (latest value filed as of the call date).
 - Regression test: `tests/unit/sources/test_xbrl.py::TestCompanyFacts::test_original_vs_latest_after_stock_split`
+
+## F-005: "Between X and Y" read as GAAP = X, non-GAAP = Y
+- Found: 2026-12-10, stage 4, parsing all NVIDIA releases FY2025–FY2027
+- Case: NVDA FY2027 Q3 release: "GAAP and non-GAAP gross margins are expected to be between
+  71.0% and 72.0%."
+- What happened: The two numbers were assigned to the two bases, as with "74.8% and 75.0%,
+  respectively".
+- Expected: One range (71.0%–72.0%) for both bases.
+- Root cause: The parser treated any two amounts after "GAAP and non-GAAP" as a pair.
+- Handling: Fixed. "between … and …" is parsed first as a range for all bases named; the
+  range's end no longer stops at the decimal point in "72.0".
+- Regression test: `tests/unit/sources/test_press_release.py::TestOutlookPhrasings::test_between_range_applies_to_both_bases`
+
+## F-006: Extra amount after "respectively" broke the GAAP/non-GAAP pairing
+- Found: 2026-12-10, stage 4
+- Case: NVDA FY2026 Q4 release: "…approximately $7.7 billion and $7.5 billion, respectively,
+  inclusive of $1.9 billion of stock-based compensation."
+- What happened: Three amounts found; both bases got $7.7B.
+- Handling: Fixed. Text after "respectively" / "inclusive of" / "excluding" is cut before
+  reading amounts, and the first two amounts pair with the two bases.
+- Regression test: `TestOutlookPhrasings::test_respectively_with_trailing_amount`
+
+## F-007: A later sentence's "full year" changed a quarterly forecast to annual
+- Found: 2026-12-10, stage 4
+- Case: NVDA FY2026 Q1 release: "…operating expenses are expected to be approximately $5.7
+  billion and $4.0 billion, respectively. Full year fiscal 2026 operating expense growth is
+  expected to be in the mid-30% range."
+- Handling: Fixed. Only the words before "expected" decide the target period.
+- Regression test: `TestOutlookPhrasings::test_full_year_in_a_later_sentence_does_not_change_target`
+
+## F-008: NVIDIA switched its summary table to billions
+- Found: 2026-12-10, stage 4, cross-checking press releases against XBRL
+- Case: NVDA FY2027 Q3: summary table shows "$115.8" (billions) vs XBRL $115,844M.
+- What happened: The cross-check failed on exact equality.
+- Handling: Fixed by D-027: values carry their printed precision; comparisons allow it.
+- Regression test: `tests/unit/sources/test_press_release.py::test_press_release_matches_xbrl`
+
+## F-009: Qualitative guidance is not parsed (known limitation)
+- Found: 2026-12-10, stage 4
+- Case: "Full year fiscal 2026 operating expense growth is expected to be in the mid-30%
+  range."; "NVIDIA is not assuming any Data Center compute revenue from China."
+- What happened: No guidance item is produced.
+- Handling: Won't fix in V1. "Mid-30% range" has no precise bounds; we'd have to invent them.
+  If such statements matter for guidance-cut checks, revisit with an explicit mapping
+  (e.g. low/mid/high-30s → 30–33/34–36/37–39) and log it as a decision.
+- Regression test: none
