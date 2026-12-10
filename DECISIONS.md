@@ -245,3 +245,42 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   company, validated by Pydantic on load.
 - **Why**: Adding a company should be a config change, not a code change, and the file
   documents what we know about each company in one place.
+
+## D-022: Compare against the latest value filed on or before the call date
+*2026-12-10, Stage 3*
+
+- **Decision**: `XbrlFinancials(as_of=call_date, policy="latest")` by default: among all
+  filed versions of a number, use the most recent one filed on or before the call.
+- **Why**: Executives quote prior periods the way the company reports them *at that time*:
+  after NVIDIA's June 2024 10-for-1 stock split, the year-ago EPS of $2.48 became $0.25 in
+  every later filing (F-004). Using "as of the call" means we never judge a claim against
+  information that didn't exist yet, and we do use split-adjusted comparisons.
+- **Alternatives**: Always the original value (wrong after splits); always the newest value
+  (could penalize executives for later restatements).
+- **Tradeoffs**: On call day the 10-Q is often not filed yet (NVIDIA files same day; Apple,
+  Microsoft and AMD file days later). For the current quarter, the press release (stage 4) is
+  the primary source; XBRL covers comparison periods and is the cross-check.
+
+## D-023: Derive missing quarters only for additive metrics
+*2026-12-10, Stage 3*
+
+- **Decision**: If a quarter isn't reported directly, derive it by subtraction: Q4 = full
+  year − nine months (from the 10-K and Q3 10-Q); other quarters = YTD − previous YTD (cash
+  flow statements are year-to-date only). Only for sums like revenue or cash flow, never for
+  EPS or rates. Ratios (gross margin) are computed from their parts.
+- **Why**: 10-Ks don't report Q4 on its own, and executives talk about Q4 every year.
+  EPS isn't additive because the share count changes during the year, so FY EPS − 9M EPS ≠
+  Q4 EPS; for those, the press release is the source.
+- **Tradeoffs**: Every derived value cites both filings used, so the arithmetic is auditable.
+  Derived values may differ from a press release by rounding (the press release rounds parts).
+
+## D-024: Metric → XBRL concept mapping lives in code
+*2026-12-10, Stage 3*
+
+- **Decision**: `spincheck/financials.py` maps each `Metric` to XBRL concepts (in priority
+  order) or to a ratio of two metrics.
+- **Why**: The mapping includes formulas (ratios, which metrics are additive), which are
+  clearer and type-checked in Python. Companies use different revenue concepts (NVIDIA:
+  `Revenues`; Apple, AMD: `RevenueFromContractWithCustomerExcludingAssessedTax`), handled by
+  trying concepts in order.
+- **Alternatives**: `config/metrics.yaml` as originally planned in DESIGN.md (no formulas).

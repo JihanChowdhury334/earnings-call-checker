@@ -41,7 +41,7 @@ became a regression test says so.
 - Root cause: In companyfacts, `fy`/`fp` are copied from the filing that reported the fact.
 - Handling: Fixed by design. Facts are matched by their `start`/`end` dates and labeled with
   our own fiscal calendar; `fy`/`fp` are ignored.
-- Regression test: added in stage 3
+- Regression test: `tests/unit/sources/test_xbrl.py::TestCompanyFacts::test_lookup_ignores_misleading_fy_label`
 
 ## F-003: Projected 14-week quarter got a 13-week start date
 - Found: 2026-12-10, stage 2, unit test
@@ -51,3 +51,13 @@ became a regression test says so.
   the previous quarter's end + 1 day.
 - Handling: Fixed. Projected starts now chain from the previous quarter's end.
 - Regression test: `tests/unit/calendar/test_fiscal.py::TestApple::test_projection_handles_53_week_year`
+
+## F-004: Stock split changes historical EPS in later filings
+- Found: 2026-12-10, stage 3, scanning companyfacts for values that differ between filings
+- Case: NVDA diluted EPS, quarter ended 2023-07-30: $2.48 in the 2023 10-Q, $0.25 in the
+  2024 10-Q (10-for-1 split, June 2024). Seven NVIDIA periods differ this way.
+- What happened: Two "official" values exist for the same period.
+- Expected: The value that matches what executives compared against on the call.
+- Root cause: Companies restate per-share figures for splits.
+- Handling: Fixed by policy D-022 (latest value filed as of the call date).
+- Regression test: `tests/unit/sources/test_xbrl.py::TestCompanyFacts::test_original_vs_latest_after_stock_split`
