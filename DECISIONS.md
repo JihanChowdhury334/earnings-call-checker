@@ -366,3 +366,46 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   apart stops us from calling a normal step a "cut".
 - **Tradeoffs**: Steps need judgment in stage 9 (a lower forecast can be explained on the
   call, which is not spin).
+
+## D-032: Transcripts are stored normalized, with turns as character ranges
+*2026-12-10, Stage 6*
+
+- **Decision**: A `Transcript` holds the full normalized text (`norm-v1`) plus a list of
+  turns, each a (speaker, section, char_start, char_end) range into that text. Claims quote
+  the same text, so `text[char_start:char_end] == quote` is checkable by code.
+- **Why**: One text and many ranges means a quote can always be traced to its speaker and
+  section, and nothing is duplicated. Normalizing once, with a version name, keeps stored
+  offsets valid (changing normalization = new version, re-derive offsets).
+- **Tradeoffs**: Speaker header lines stay in the text, between turns. Harmless: they are
+  outside every turn's range.
+
+## D-033: Plain-text transcript format and Q&A detection
+*2026-12-10, Stage 6*
+
+- **Decision**: The loader expects the common published layout: a speaker line ("Name --
+  Role", or a bare name / "Operator") after a blank line, then paragraphs. Q&A starts at an
+  explicit "Questions & Answers" marker, or when the Operator, after an executive has
+  spoken, introduces questions ("first question", "question-and-answer").
+- **Why**: Prepared remarks are scripted and reviewed by lawyers; Q&A answers are
+  unscripted. Knowing which is which matters for the eval (Q&A claims are harder to
+  extract) and later for the report.
+- **Tradeoffs**: Unusual layouts need a small adapter. A speaker list with roles can be
+  supplied (`--role "Jensen Huang=CEO"`) for transcripts that list names without titles.
+
+## D-034: The CFO Commentary is the committed, public transcript stand-in
+*2026-12-10, Stage 6*
+
+- **Decision**: `spincheck transcript NVDA-FY2026-Q3` without `--file` builds a one-turn
+  "transcript" from NVIDIA's CFO Commentary (tables and boilerplate removed). Full call
+  transcripts are loaded with `--file` from `data/` (D-007).
+- **Why**: It's a public SEC document written by the CFO, covering the same ground as the
+  prepared remarks, so the whole pipeline can run and be tested without licensed text.
+- **Tradeoffs**: No Q&A and no CEO remarks; the gold set needs a full transcript for those.
+
+## D-035: A small command-line tool for every stage
+*2026-12-10, Stage 6*
+
+- **Decision**: `spincheck calendar | release | guidance | transcript`, with `--offline` to
+  use only cached SEC data.
+- **Why**: Each stage's output can be inspected and hand-checked without writing code, which
+  is how the stage 7 review sheet and the demo will be produced.

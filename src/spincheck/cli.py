@@ -1,0 +1,182 @@
+"""Command-line interface: `uv run spincheck --help`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from spincheck.config import Settings
+from spincheck.official import OfficialData
+from spincheck.schema import Unit
+from spincheck.sources.edgar.client import EdgarClient
+from spincheck.transcript import (
+    parse_call_id,
+    parse_plain_transcript,
+    transcript_from_cfo_commentary,
+)
+from spincheck.transcript.store import save_transcript
+
+
+def _client(offline: bool) -> EdgarClient:
+    return EdgarClient.from_settings(Settings(), offline=offline)
+
+
+def _fmt(value: float, unit: Unit) -> str:
+    if unit is Unit.USD:
+        return f"${value / 1e9:,.3f}B" if abs(value) >= 1e9 else f"${value / 1e6:,.1f}M"
+    if unit is Unit.USD_PER_SHARE:
+        return f"${value:.2f}"
+    if unit is Unit.PERCENTAGE_POINTS:
+        return f"{value:+.1f} pts"
+    return f"{value:.1f}%"
+
+
+def _quarter(arg: str) -> tuple[int, int]:
+    _, period = parse_call_id(f"X-{arg}") if arg.startswith("FY") else parse_call_id(arg)
+    assert period.fiscal_quarter is not None
+    return period.fiscal_year, period.fiscal_quarter
+
+
+def cmd_calendar(args: argparse.Namespace) -> int:
+    data = OfficialData(_client(args.offline), args.ticker)
+    for q in data.calendar.quarters[-args.last :]:
+        print(f"{q.label:12} {q.start} to {q.end}  ({q.days} days, {q.source})")
+    nxt = data.calendar.quarters[-1]
+    fy, fq = (
+        (nxt.fiscal_year, nxt.fiscal_quarter + 1)
+        if nxt.fiscal_quarter < 4
+        else (nxt.fiscal_year + 1, 1)
+    )
+    p = data.calendar.quarter(fy, fq)
+    print(f"{p.label:12} {p.start} to {p.end}  ({p.days} days, {p.source})")
+    return 0
+
+
+def cmd_release(args: argparse.Namespace) -> int:
+    data = OfficialData(_client(args.offline), args.ticker)
+    fy, fq = _quarter(args.quarter)
+    doc = data.release(fy, fq, args.doc)
+    if doc is None:
+        print(f"no {args.doc} found for {args.ticker} FY{fy} Q{fq}", file=sys.stderr)
+        return 1
+    print(f"{doc.doc_type} {doc.url}  (filed {doc.filing.filed})\n")
+    for f in doc.facts:
+        if not args.all and (
+            f.period.fiscal_year,
+            f.period.fiscal_quarter,
+            f.period.span.value,
+        ) != (fy, fq, "quarter"):
+            continue
+        seg = f" [{f.segment}]" if f.segment else ""
+        cmp = f" {f.comparison.value}" if f.comparison.value != "none" else ""
+        label = f"{f.metric.value}{seg} {f.basis.value} {f.period.label()}{cmp}"
+        source = f"{f.table_title} | {f.row_label} | {f.column_label}"
+        print(f"{label}: {_fmt(f.value, f.unit)}   <- {source}")
+    if doc.guidance:
+        print("\nOutlook:")
+        for g in doc.guidance:
+            rng = (
+                f"{_fmt(g.low, g.unit)} to {_fmt(g.high, g.unit)}"
+                if g.low != g.high
+                else f"~{_fmt(g.midpoint, g.unit)}"
+            )
+            print(f"  {g.metric.value} {g.basis.value} {g.target.label()}: {rng}")
+    return 0
+
+
+def cmd_guidance(args: argparse.Namespace) -> int:
+    data = OfficialData(_client(args.offline), args.ticker)
+    history, docs = data.guidance_history(args.quarters)
+    print("| Target | Metric | Basis | Guided | Actual | Result | Guided in | Source |")
+    print("|---|---|---|---|---|---|---|---|")
+    for o in history.outcomes(docs):
+        g = o.record.item
+        guided = (
+            f"{_fmt(g.low, g.unit)} to {_fmt(g.high, g.unit)}"
+            if g.low != g.high
+            else f"~{_fmt(g.midpoint, g.unit)}"
+        )
+        actual = _fmt(o.actual, g.unit) if o.actual is not None else "–"
+        print(
+            f"| {g.target.label()} | {g.metric.value} | {g.basis.value} | {guided} | {actual} | "
+            f"{o.position} | FY{o.record.issued_in.fiscal_year} Q{o.record.issued_in.fiscal_quarter} | "
+            f"[release]({o.record.citation.document_url}) |"
+        )
+    revisions = [r for r in history.revisions() if r.direction != "unchanged"]
+    if revisions:
+        print("\nRevisions of the same target:")
+        for r in revisions:
+            print(
+                f"- {r.later.item.metric.value} {r.later.item.basis.value} {r.later.item.target.label()}: "
+                f"{r.direction} by {r.midpoint_change:+.2f} ({r.earlier.issued_on} -> {r.later.issued_on})"
+            )
+    return 0
+
+
+def cmd_transcript(args: argparse.Namespace) -> int:
+    ticker, period = parse_call_id(args.call_id)
+    assert period.fiscal_quarter is not None
+    data = OfficialData(_client(args.offline), ticker)
+    if args.file:
+        roles = dict(r.split("=", 1) for r in args.role)
+        t = parse_plain_transcript(
+            Path(args.file).read_text(encoding="utf-8"),
+            company=data.company,
+            fiscal_year=period.fiscal_year,
+            fiscal_quarter=period.fiscal_quarter,
+            reference=str(args.file),
+            roles=roles,
+        )
+    else:
+        doc = data.release(period.fiscal_year, period.fiscal_quarter, "EX-99.2")
+        if doc is None:
+            print("no CFO commentary on file; pass --file with a transcript", file=sys.stderr)
+            return 1
+        t = transcript_from_cfo_commentary(doc, period.fiscal_year, period.fiscal_quarter)
+    path = save_transcript(t)
+    print(f"{t.call_id}: {len(t.turns)} turns, {len(t.text):,} characters ({t.source.kind.value})")
+    for turn in t.turns:
+        preview = t.turn_text(turn.index)[:70].replace("\n", " ")
+        print(
+            f"  [{turn.index}] {turn.section.value:16} {turn.speaker.name} ({turn.speaker.role}): {preview}..."
+        )
+    print(f"saved to {path}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="spincheck", description="Earnings-call fact-checker")
+    p.add_argument("--offline", action="store_true", help="use only cached SEC data")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    c = sub.add_parser("calendar", help="show a company's fiscal quarters")
+    c.add_argument("ticker")
+    c.add_argument("--last", type=int, default=8)
+    c.set_defaults(func=cmd_calendar)
+
+    r = sub.add_parser("release", help="parse an earnings release (8-K exhibit)")
+    r.add_argument("ticker")
+    r.add_argument("quarter", help="e.g. FY2026-Q3")
+    r.add_argument("--doc", default="EX-99.1", help="EX-99.1 press release, EX-99.2 CFO commentary")
+    r.add_argument("--all", action="store_true", help="include comparison periods")
+    r.set_defaults(func=cmd_release)
+
+    g = sub.add_parser("guidance", help="guidance vs. actual, as a Markdown table")
+    g.add_argument("ticker")
+    g.add_argument("--quarters", type=int, default=9)
+    g.set_defaults(func=cmd_guidance)
+
+    t = sub.add_parser("transcript", help="load a call transcript into data/transcripts/")
+    t.add_argument("call_id", help="e.g. NVDA-FY2026-Q3")
+    t.add_argument("--file", help="plain-text transcript; default: NVIDIA CFO commentary")
+    t.add_argument("--role", action="append", default=[], help='e.g. --role "Jensen Huang=CEO"')
+    t.set_defaults(func=cmd_transcript)
+
+    args = p.parse_args(argv)
+    result: int = args.func(args)
+    return result
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

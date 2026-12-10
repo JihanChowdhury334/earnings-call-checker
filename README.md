@@ -15,7 +15,7 @@ SpinCheck does not predict stock prices or give buy/sell signals. It only checks
 
 ## Status
 
-Version 1 in progress: stages 0–1 of 10 complete. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
+Version 1 in progress: stages 0–6 of 10 complete. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
 [DECISIONS.md](DECISIONS.md) for the reasoning behind each design choice, and
 [FAILURES.md](FAILURES.md) for failure cases found so far.
 
@@ -27,6 +27,19 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 uv sync
 cp .env.example .env   # then fill in SEC_USER_AGENT and LLM_API_KEY
 ```
+
+## Usage
+
+```bash
+uv run spincheck calendar NVDA                 # fiscal quarters as calendar dates
+uv run spincheck release NVDA FY2026-Q3        # every number in the earnings release, cited
+uv run spincheck release NVDA FY2026-Q3 --doc EX-99.2   # NVIDIA's CFO commentary
+uv run spincheck guidance NVDA                 # guidance vs. actual, as a Markdown table
+uv run spincheck transcript NVDA-FY2026-Q3     # load a call transcript (default: CFO commentary)
+uv run spincheck transcript NVDA-FY2026-Q3 --file data/raw/nvda_q3fy26.txt
+```
+
+Add `--offline` to use only cached SEC data.
 
 ## Development
 

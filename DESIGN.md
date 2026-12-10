@@ -162,7 +162,7 @@ an XBRL fact (concept, period, dimensions), a table cell (table, row, column), o
 
 **V1 is done when stages 0–10 pass on transcripts.** Stage 11 is a stretch goal.
 
-**Progress**: Stage 0 done. Stage 1 done (live check against SEC passed 2026-12-09).
+**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted, waiting on hand review.
 
 ### First test case
 

@@ -63,6 +63,12 @@ class TestNvidia:
         assert q.source == "projected"
         assert (q.start, q.end) == (date(2026, 10, 26), date(2027, 1, 31))
 
+    def test_projected_fy2027_q4_has_the_extra_week_nvidia_announced(self) -> None:
+        # NVIDIA's FY2027 Q3 release: "outlook for the fourth quarter of fiscal 2027,
+        # which includes an additional week". Our rule-based projection agrees.
+        q = cal("NVDA").quarter(2027, 4)
+        assert q.source == "projected" and q.days == 98
+
     def test_53_week_year_puts_extra_week_in_q4(self) -> None:
         q = cal("NVDA").quarter(2021, 4)
         assert q.days == 98
