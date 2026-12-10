@@ -212,3 +212,36 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   403 or 404. Errors are never cached.
 - **Why**: Those statuses are temporary by nature. SEC returns 403 for a bad User-Agent or
   after abuse, so retrying would make it worse; the error message says what to check.
+
+## D-019: Fiscal calendars come from filed period-end dates; the rule only projects
+*2026-12-10, Stage 2*
+
+- **Decision**: Each 10-K's period end is a fiscal year end; each 10-Q's is the end of Q1, Q2
+  or Q3 (decided by its distance from the previous year end, in ~13-week steps). Quarter
+  starts are the previous quarter's end + 1 day. A config rule (e.g. "last Sunday of
+  January") is used only for quarters not yet filed, and is tested against every filed year.
+- **Why**: The filings are the ground truth. SEC's own `fiscalYearEnd` field is only
+  approximate (see F-001), and 53-week years put the extra week in different quarters at
+  different companies (Apple: Q1; NVIDIA, AMD: Q4), which a simple rule can't know.
+- **Alternatives**: Rule-only calendar (wrong in 53-week years); hard-coded date tables
+  (no way to keep up to date).
+- **Tradeoffs**: Needs the submissions API to build a calendar. Projected quarters are marked
+  `source="projected"` so later stages can treat them with care.
+
+## D-020: Fiscal years are named by the calendar year they end in
+*2026-12-10, Stage 2*
+
+- **Decision**: The fiscal year ending 2026-01-25 is NVIDIA's "fiscal 2026"; Apple's year
+  ending 2025-09-27 is "fiscal 2025".
+- **Why**: All four companies name their years this way in their own releases, so claims like
+  "third quarter of fiscal 2026" map directly.
+- **Tradeoffs**: A company whose year ends in the first days of January may name it after
+  the previous year. Not true of our four; would need a per-company setting if added.
+
+## D-021: Company settings live in config/companies.yaml
+*2026-12-10, Stage 2*
+
+- **Decision**: Ticker, CIK, fiscal calendar rule, CFO name, and segment row labels per
+  company, validated by Pydantic on load.
+- **Why**: Adding a company should be a config change, not a code change, and the file
+  documents what we know about each company in one place.
