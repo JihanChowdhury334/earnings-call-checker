@@ -1,6 +1,6 @@
 # Review sheet: NVDA-FY2026-Q3
 
-47 claims (1 unverifiable, 46 verified).
+47 claims (47 verified).
 
 ## How to review
 
@@ -506,9 +506,10 @@ Tips:
 
 **What we think it says:** Cash, cash equivalents and marketable securities in Q3 FY2025 was $38.5 billion.
 
-**Expected verdict:** `unverifiable`. The year-ago balance isn't in this quarter's release (its balance sheet compares with the fiscal year end). V1 sources can't check it; it would need the FY2025 Q3 10-Q.
+**Expected verdict:** `verified`. Official $38,487 (Cash, cash equivalents and marketable securities, October 27, 2024) rounds to the stated 38.5 billion.
 
-**Check it:** no official source in V1's data set; confirm that's right.
+**Check it:**
+1. Open [8-K filed 2024-11-20](https://www.sec.gov/Archives/edgar/data/1045810/000104581024000315/q3fy25pr.htm). Find the table **"(A) Reflects a ten-for-one stock split on June 7, 2024. / NVIDIA CORPORATION / CONDENSED CONSOLIDATED BALANCE SHEETS / (In millions) / (Unaudited) / ASSETS / Current assets:"** (find in page: `Cash, cash equivalents and marketable securities`). Row **"Cash, cash equivalents and marketable securities"**, column **"October 27, 2024"**.
 
 - [ ] Correct  - [ ] Wrong (note): ______  - [ ] Reject (not a real claim)
 

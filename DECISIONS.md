@@ -467,4 +467,77 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   mid-quarter. Guiding gross margin 2.5 points lower than last time, without comment, is the
   same kind of quiet bad news.
 - **Tradeoffs**: Revenue and expense guidance naturally step up as a company grows, so
-  steps are only used for margins and rates. "Acknowledged" is judged from the same turn.
+  steps are only used for margins (a higher tax rate is neither good nor bad news, so rates
+  are left out). "Acknowledged" means a word like "lower" or "decline" in the same
+  paragraph (D-042).
+
+## D-041: Non-GAAP gap = an unlabeled number that only matches the flattering adjusted figure
+*2026-12-12, Stage 9*
+
+- **Decision**: When a speaker gives a number without saying GAAP or non-GAAP, check GAAP
+  first. If only the non-GAAP figure matches, flag `non_gaap_gap` when the two differ by at
+  least 5% (or 1 point for margins and rates) *and* non-GAAP looks better. Smaller gaps, or a
+  number explicitly labeled non-GAAP, are verified.
+- **Why**: Non-GAAP numbers are legitimate when labeled. The spin is letting listeners assume
+  the friendlier number is the official one. NVIDIA's non-GAAP operating expenses are 28%
+  below GAAP, so "$4.2 billion" unlabeled is a meaningful omission; gross margin differs by
+  0.2 points, which isn't.
+- **Tradeoffs**: An unlabeled number on a call is sometimes non-GAAP by convention (the
+  whole call is non-GAAP). Those will be flagged; the report explains why so a reader can judge.
+
+## D-042: "Did they mention it?" is judged from the paragraph, not just the quote
+*2026-12-12, Stage 9*
+
+- **Decision**: The cherry-picking and guidance-cut rules look at the whole paragraph around
+  the claim (within the same speaker turn) for the other comparison or for words like
+  "lower". Without a transcript, only the quote is used.
+- **Why**: Speakers often split a thought across sentences: "Gross margins decreased from a
+  year ago... As expected, gross margins increased sequentially." Judging the second sentence
+  alone wrongly flagged it as cherry-picking (F-014).
+- **Tradeoffs**: A disclosure one paragraph away is missed; a "lower" about something else in
+  the paragraph can hide a real cut. Keyword lists are crude; the LLM could classify this in V2.
+
+## D-043: The resolver sees only what was public on the call date
+*2026-12-12, Stage 9*
+
+- **Decision**: Official numbers come from, in order: the same-day press release and CFO
+  commentary, earlier releases (newest first), then XBRL filed on or before the call date.
+  Nothing filed after the call is used.
+- **Why**: A claim is judged against what listeners could have checked at the time. Later
+  restatements (like a stock split) would otherwise make a true statement look false (F-004).
+- **Tradeoffs**: Earlier releases cover more than V1's original plan; e.g. the year-ago cash
+  balance is in last year's release (F-015).
+
+## D-044: Precision comes from how the number was said
+*2026-12-12, Stage 9*
+
+- **Decision**: "$57.0 billion" must be within $0.05B; "$57 billion" within $0.5B. The digits
+  are read from the quote, not the stored float. Hedges widen the window ("about": one full
+  step or 2%; "over": a floor). Off by up to one more step in the flattering direction is
+  `rounding_up` (misleading); in the cautious direction it's verified. Beyond that, false.
+- **Why**: Executives choose their precision. Saying 63% when the truth is 62.49% is a small,
+  deliberate-looking overstatement; saying 59 when it's 57 is just wrong.
+- **Tradeoffs**: For neutral numbers (tax rates, unknown items) there is no flattering
+  direction, so anything outside the window is false.
+
+## D-045: A record needs a year of history on file
+*2026-12-12, Stage 9*
+
+- **Decision**: "Record revenue" is verified when the value beats every earlier quarter on
+  file, using at least four earlier quarters (XBRL for company totals, past releases and CFO
+  commentaries for segments). Fewer than four: unverifiable.
+- **Why**: XBRL doesn't carry segment revenue, so segment records rely on past releases. Two
+  quarters of history can't support "highest ever".
+- **Tradeoffs**: "Record" over the company's whole life is only checked as far back as our data.
+
+## D-046: Score the resolver on gold claims, separately from extraction
+*2026-12-12, Stage 9*
+
+- **Decision**: `spincheck eval-resolver` feeds the gold set's hand-labeled claims straight to
+  the resolver (as if extraction were perfect) and compares verdicts and flags. Stage 10 will
+  score the full pipeline from extracted claims.
+- **Why**: When the end result is wrong, this tells whether extraction or resolution is to
+  blame.
+- **Tradeoffs**: The rules were written while looking at this gold set, so 54/54 is an upper
+  bound, not proof. The honest test is claims the rules have never seen: the reviewed set,
+  Q&A claims from a full transcript, and other companies.

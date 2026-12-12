@@ -136,3 +136,33 @@ became a regression test says so.
   which isn't in the filing history we load.
 - Handling: Fixed. Missing calendar periods now mean "no value" instead of an error.
 - Regression test: `tests/unit/sources/test_xbrl.py::TestNvidiaQuarters::test_earliest_quarters_on_file_do_not_crash`
+
+## F-013: "Accounts receivable" matched a cash-flow movement instead of the balance
+- Found: 2026-12-12, stage 9 first gold run
+- Case: NVDA-FY2026-Q3-c36, "Accounts receivable was $33.4 billion"
+- What happened: The resolver read -$5,583M and called the claim false.
+- Root cause: The cash flow statement has a row named "Accounts receivable" (the change during
+  the quarter), which matched the label more exactly than the balance sheet's "Accounts
+  receivable, net".
+- Handling: Fixed. Rows under a "Changes in ..." heading are skipped when looking up a level,
+  and "net" is ignored when matching labels.
+- Regression test: `tests/unit/resolve/test_resolver.py::TestLevels::test_balance_sheet_row_not_cash_flow_change`
+
+## F-014: A sequential comparison was flagged as cherry-picked although the year-ago one was given
+- Found: 2026-12-12, stage 9 first gold run
+- Case: NVDA-FY2026-Q3-c23/c24, "our GAAP and non-GAAP gross margins increased sequentially"
+- What happened: Flagged `cherry_picked_comparison` (margins fell year over year).
+- Root cause: The rule read only the quoted sentence. The sentence before it says margins
+  "decreased from a year ago".
+- Handling: Fixed (D-042): the rule reads the surrounding paragraph.
+- Regression test: `tests/unit/resolve/test_resolver.py::TestChanges::test_cherry_pick_needs_context_to_clear`
+
+## F-015: A gold label was wrong: "unverifiable" was checkable
+- Found: 2026-12-12, stage 9 first gold run
+- Case: NVDA-FY2026-Q3-c35, year-ago cash balance of $38.5 billion
+- What happened: The resolver verified it; the draft gold label said unverifiable.
+- Root cause: The draft assumed only this quarter's release was available. Last year's release
+  has that balance sheet, and it was public before the call.
+- Handling: Gold draft corrected to verified, citing the FY2025 Q3 release. Lesson: a
+  disagreement can mean the answer key is wrong, which is why every record gets human review.
+- Regression test: `tests/unit/resolve/test_resolver.py::TestGoldAgreement`

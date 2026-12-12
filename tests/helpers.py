@@ -10,6 +10,9 @@ from typing import Any
 
 from spincheck.calendar import FiscalCalendar
 from spincheck.companies import get_company
+from spincheck.financials import XbrlFinancials
+from spincheck.resolve import CallContext
+from spincheck.schema import FiscalPeriod
 from spincheck.sources.edgar.submissions import Filing, parse_submissions, periodic_reports
 from spincheck.sources.press_release import EarningsDocument, parse_earnings_document
 from spincheck.sources.xbrl import CompanyFacts
@@ -69,3 +72,17 @@ def _release(ticker: str, fy: int, fq: int, doc_type: str) -> EarningsDocument:
         filename=entry["filename"],
         doc_type=doc_type,
     )
+
+
+@cache
+def call_context(ticker: str, fy: int, fq: int) -> CallContext:
+    """What the resolver sees for one call, built from saved fixtures (no network)."""
+    docs = [
+        release(m["ticker"], m["fiscal_year"], m["fiscal_quarter"], m["doc_type"])
+        for m in release_manifest()
+        if m["ticker"] == ticker
+    ]
+    period = FiscalPeriod(fiscal_year=fy, fiscal_quarter=fq)
+    ctx = CallContext.from_documents(get_company(ticker), calendar(ticker), period, docs, None)
+    ctx.xbrl = XbrlFinancials(companyfacts(ticker), calendar(ticker), as_of=ctx.call_date)
+    return ctx

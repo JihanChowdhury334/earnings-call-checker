@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from spincheck.config import Settings
-from spincheck.evaluation.gold import load_gold
+from spincheck.evaluation.gold import GoldRecord, load_gold
 from spincheck.evaluation.review import render_sheet
 from spincheck.official import OfficialData
 from spincheck.schema import Unit
@@ -159,6 +159,72 @@ def cmd_gold_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_eval_resolver(args: argparse.Namespace) -> int:
+    """Run the resolver on gold claims (as if extraction were perfect) and score it."""
+    import json
+    import subprocess
+    from datetime import date
+
+    from spincheck.evaluation.gold import synthetic_transcript
+    from spincheck.evaluation.score import score
+    from spincheck.resolve import CallContext, resolve
+    from spincheck.schema import Verdict
+    from spincheck.transcript import Transcript
+    from spincheck.transcript.store import load_transcript, transcript_path
+
+    records = [r for f in args.files for r in load_gold(Path(f))]
+    if args.reviewed_only:
+        records = [r for r in records if r.scored]
+    client = _client(args.offline)
+    contexts: dict[str, CallContext] = {}
+    transcripts: dict[str, Transcript | None] = {}
+
+    def context(call_id: str) -> CallContext:
+        if call_id not in contexts:
+            ticker, period = parse_call_id(call_id)
+            contexts[call_id] = CallContext.load(OfficialData(client, ticker), period)
+        return contexts[call_id]
+
+    def transcript(call_id: str) -> Transcript | None:
+        if call_id not in transcripts:
+            ctx = context(call_id)
+            cfo = next((d for d in ctx.same_day if d.doc_type == "EX-99.2"), None)
+            assert ctx.period.fiscal_quarter is not None
+            if transcript_path(call_id).exists():
+                transcripts[call_id] = load_transcript(call_id)
+            elif cfo is not None:
+                transcripts[call_id] = transcript_from_cfo_commentary(
+                    cfo, ctx.period.fiscal_year, ctx.period.fiscal_quarter
+                )
+            else:
+                transcripts[call_id] = None
+        return transcripts[call_id]
+
+    def run(r: GoldRecord) -> Verdict:
+        ctx = context(r.claim.call_id)
+        t = synthetic_transcript(r, ctx.company) if r.synthetic else transcript(r.claim.call_id)
+        return resolve(r.claim, ctx, t)
+
+    report = score(records, run)
+    title = "Resolver vs gold" + (" (reviewed only)" if args.reviewed_only else " (incl. drafts)")
+    print(report.markdown(title))
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    out = Path("eval/results") / f"resolver-{date.today()}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "stage": "resolver",
+        "git_commit": commit,
+        "gold_files": args.files,
+        "reviewed_only": args.reviewed_only,
+        **report.to_dict(),
+    }
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"\nsaved {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="spincheck", description="Earnings-call fact-checker")
     p.add_argument("--offline", action="store_true", help="use only cached SEC data")
@@ -191,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
     gr.add_argument("file", help="e.g. eval/gold/NVDA-FY2026-Q3.jsonl")
     gr.add_argument("--out", help="default: eval/review/<name>.md")
     gr.set_defaults(func=cmd_gold_review)
+
+    ev = sub.add_parser("eval-resolver", help="score the resolver against gold claims")
+    ev.add_argument("files", nargs="+", help="gold JSONL files")
+    ev.add_argument("--reviewed-only", action="store_true", help="skip unreviewed drafts")
+    ev.set_defaults(func=cmd_eval_resolver)
 
     args = p.parse_args(argv)
     result: int = args.func(args)

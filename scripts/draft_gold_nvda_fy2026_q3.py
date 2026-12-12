@@ -633,26 +633,19 @@ def main() -> None:
         Scale.BILLION,
         cell(pr, bs, "Cash, cash equivalents and marketable securities", bcol),
     )
-    drafts.append(
-        Draft(
-            "c35",
-            s,
-            dict(
-                metric=Metric.OTHER,
-                metric_raw="Cash, cash equivalents and marketable securities",
-                period=Q3_PY,
-                value=ClaimValue(
-                    kind=ValueKind.LEVEL, number=38.5, unit=Unit.USD, scale=Scale.BILLION
-                ),
-                comparison=Comparison(type=ComparisonType.YOY, baseline_period=Q3_PY),
-            ),
-            VerdictStatus.UNVERIFIABLE,
-            [],
-            None,
-            None,
-            "The year-ago balance isn't in this quarter's release (its balance sheet compares with the "
-            "fiscal year end). V1 sources can't check it; it would need the FY2025 Q3 10-Q.",
-        )
+    # The year-ago balance isn't in this release; it is in the year-ago release (D-038).
+    pr_py = data.release(2025, 3, "EX-99.1")
+    assert pr_py is not None
+    names[pr_py.filename] = "Press release for Q3 FY25 (Exhibit 99.1)"
+    level_claim(
+        "c35",
+        s,
+        Metric.OTHER,
+        "Cash, cash equivalents and marketable securities",
+        38.5,
+        Scale.BILLION,
+        cell(pr_py, bs, "Cash, cash equivalents and marketable securities", "October 27, 2024"),
+        period=Q3_PY,
     )
     level_claim(
         "c36",

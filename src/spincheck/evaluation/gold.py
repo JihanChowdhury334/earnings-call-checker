@@ -12,8 +12,10 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
+from spincheck.companies import Company
 from spincheck.schema import Claim, Verdict
 from spincheck.schema.common import StrictModel
+from spincheck.transcript import SourceKind, Transcript, parse_call_id, parse_plain_transcript
 
 
 class ReviewStatus(StrEnum):
@@ -64,4 +66,19 @@ def save_gold(path: Path, records: list[GoldRecord]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "".join(r.model_dump_json(exclude_none=True) + "\n" for r in records), encoding="utf-8"
+    )
+
+
+def synthetic_transcript(record: GoldRecord, company: Company, root: Path = Path()) -> Transcript:
+    """The committed text a synthetic record quotes, parsed like any transcript."""
+    assert record.transcript_ref is not None
+    _, period = parse_call_id(record.claim.call_id)
+    assert period.fiscal_quarter is not None
+    return parse_plain_transcript(
+        (root / record.transcript_ref).read_text(encoding="utf-8"),
+        company=company,
+        fiscal_year=period.fiscal_year,
+        fiscal_quarter=period.fiscal_quarter,
+        reference=record.transcript_ref,
+        source_kind=SourceKind.SYNTHETIC,
     )

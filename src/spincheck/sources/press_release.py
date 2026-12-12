@@ -241,6 +241,32 @@ def _column_period(label: str, calendar: FiscalCalendar) -> FiscalPeriod | None:
     return None
 
 
+_DATE = re.compile(r"\b([A-Z][a-z]+\.?\s+\d{1,2}),?\s+(\d{4})\b")
+
+
+def column_period(label: str, calendar: FiscalCalendar) -> FiscalPeriod | None:
+    """Like the table parser's column reading, plus bare balance-sheet dates.
+
+    "October 26, 2025" (an instant: the balance on that day) maps to the quarter ending then.
+    """
+    p = _column_period(label, calendar)
+    if p is not None:
+        return p
+    m = _DATE.search(label)
+    if m:
+        try:
+            q = calendar.quarter_ending(_parse_month_day_year(m[1], m[2]))
+        except ValueError:
+            return None
+        if q is not None:
+            return FiscalPeriod(fiscal_year=q.fiscal_year, fiscal_quarter=q.fiscal_quarter)
+    return None
+
+
+def half_last_digit(raw: str) -> float:
+    return _half_last_digit(raw)
+
+
 def _change_comparison(label: str) -> ComparisonType | None:
     norm = label.replace(" ", "").replace("*", "").upper()
     if norm in ("Q/Q", "QOQ"):
