@@ -74,6 +74,15 @@ class CompanyFacts:
     def has(self, concept: str, unit: str) -> bool:
         return (concept, unit) in self._facts
 
+    def contains(
+        self, concept: str, unit: str, start: date | None, end: date, accession: str
+    ) -> bool:
+        """Whether this exact fact (concept, period, filing) exists: used to check citations."""
+        return any(
+            f.start == start and f.end == end and f.accession == accession
+            for f in self._facts.get((concept, unit), [])
+        )
+
     def lookup(
         self,
         concept: str,

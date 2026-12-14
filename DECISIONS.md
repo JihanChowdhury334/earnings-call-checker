@@ -541,3 +541,19 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
 - **Tradeoffs**: The rules were written while looking at this gold set, so 54/54 is an upper
   bound, not proof. The honest test is claims the rules have never seen: the reviewed set,
   Q&A claims from a full transcript, and other companies.
+
+## D-047: The report puts problems first and proves its own citations
+*2026-12-14, Stage 10*
+
+- **Decision**: `spincheck report CALL_ID --claims FILE` resolves every claim and writes
+  Markdown to `reports/`: a summary, then misleading and false claims with the quote, the
+  spin explained in plain words and every source; then last quarter's outlook vs. results,
+  the new outlook vs. the previous one, a table of every claim, and what couldn't be checked.
+  Before writing, each citation is checked against the filing it names (table cell exists,
+  quoted text sits at its offsets, XBRL fact was in that filing). The command fails if any
+  citation doesn't resolve. Synthetic test sentences are labeled wherever they appear.
+- **Why**: A reader wants the problems, not 47 green checks. A fact-checker with a broken
+  citation is worse than none, so the check is automatic, not a promise.
+- **Tradeoffs**: Markdown only for now (renders on GitHub; HTML can come later). The report
+  reads claims from a file, so until stage 8 runs it uses the hand-labeled gold claims, which
+  it says in the header.

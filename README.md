@@ -15,7 +15,7 @@ SpinCheck does not predict stock prices or give buy/sell signals. It only checks
 
 ## Status
 
-Version 1 in progress: stages 0–7 and 9 of 10 built (stage 7 gold set awaiting human review); stage 8 (LLM extraction) and 10 (report) next. See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
+Version 1 in progress: stages 0–7, 9 and 10 built (stage 7 gold set awaiting human review); stage 8 (LLM extraction) next. Example report: [reports/NVDA-FY2026-Q3-with-synthetic.md](reports/NVDA-FY2026-Q3-with-synthetic.md). See [DESIGN.md](DESIGN.md) for the architecture and roadmap,
 [DECISIONS.md](DECISIONS.md) for the reasoning behind each design choice, and
 [FAILURES.md](FAILURES.md) for failure cases found so far.
 
@@ -39,6 +39,7 @@ uv run spincheck transcript NVDA-FY2026-Q3     # load a call transcript (default
 uv run spincheck transcript NVDA-FY2026-Q3 --file data/raw/nvda_q3fy26.txt
 uv run spincheck gold-review eval/gold/NVDA-FY2026-Q3.jsonl  # gold set -> Markdown review sheet
 uv run spincheck eval-resolver eval/gold/*.jsonl    # score the resolver on gold claims
+uv run spincheck report NVDA-FY2026-Q3 --claims eval/gold/NVDA-FY2026-Q3.jsonl  # post-call report
 ```
 
 Add `--offline` to use only cached SEC data.

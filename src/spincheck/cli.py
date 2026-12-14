@@ -10,7 +10,7 @@ from spincheck.config import Settings
 from spincheck.evaluation.gold import GoldRecord, load_gold
 from spincheck.evaluation.review import render_sheet
 from spincheck.official import OfficialData
-from spincheck.schema import Unit
+from spincheck.schema import Claim, Unit
 from spincheck.sources.edgar.client import EdgarClient
 from spincheck.transcript import (
     parse_call_id,
@@ -167,42 +167,25 @@ def cmd_eval_resolver(args: argparse.Namespace) -> int:
 
     from spincheck.evaluation.gold import synthetic_transcript
     from spincheck.evaluation.score import score
+    from spincheck.pipeline import load_call
     from spincheck.resolve import CallContext, resolve
     from spincheck.schema import Verdict
     from spincheck.transcript import Transcript
-    from spincheck.transcript.store import load_transcript, transcript_path
 
     records = [r for f in args.files for r in load_gold(Path(f))]
     if args.reviewed_only:
         records = [r for r in records if r.scored]
     client = _client(args.offline)
-    contexts: dict[str, CallContext] = {}
-    transcripts: dict[str, Transcript | None] = {}
+    calls: dict[str, tuple[CallContext, Transcript | None]] = {}
 
-    def context(call_id: str) -> CallContext:
-        if call_id not in contexts:
-            ticker, period = parse_call_id(call_id)
-            contexts[call_id] = CallContext.load(OfficialData(client, ticker), period)
-        return contexts[call_id]
-
-    def transcript(call_id: str) -> Transcript | None:
-        if call_id not in transcripts:
-            ctx = context(call_id)
-            cfo = next((d for d in ctx.same_day if d.doc_type == "EX-99.2"), None)
-            assert ctx.period.fiscal_quarter is not None
-            if transcript_path(call_id).exists():
-                transcripts[call_id] = load_transcript(call_id)
-            elif cfo is not None:
-                transcripts[call_id] = transcript_from_cfo_commentary(
-                    cfo, ctx.period.fiscal_year, ctx.period.fiscal_quarter
-                )
-            else:
-                transcripts[call_id] = None
-        return transcripts[call_id]
+    def call(call_id: str) -> tuple[CallContext, Transcript | None]:
+        if call_id not in calls:
+            calls[call_id] = load_call(client, call_id)
+        return calls[call_id]
 
     def run(r: GoldRecord) -> Verdict:
-        ctx = context(r.claim.call_id)
-        t = synthetic_transcript(r, ctx.company) if r.synthetic else transcript(r.claim.call_id)
+        ctx, transcript = call(r.claim.call_id)
+        t = synthetic_transcript(r, ctx.company) if r.synthetic else transcript
         return resolve(r.claim, ctx, t)
 
     report = score(records, run)
@@ -223,6 +206,62 @@ def cmd_eval_resolver(args: argparse.Namespace) -> int:
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"\nsaved {out}")
     return 0
+
+
+def _read_claims(path: Path) -> list[tuple[Claim, GoldRecord | None]]:
+    """A JSONL of Claims (from extraction) or of GoldRecords (hand-labeled)."""
+    out: list[tuple[Claim, GoldRecord | None]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        if '"gold_id"' in line:
+            rec = GoldRecord.model_validate_json(line)
+            out.append((rec.claim, rec))
+        else:
+            out.append((Claim.model_validate_json(line), None))
+    return out
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    from spincheck.evaluation.gold import synthetic_transcript
+    from spincheck.pipeline import load_call
+    from spincheck.report import ClaimInput, build_report
+
+    ctx, transcript = load_call(_client(args.offline), args.call_id)
+    inputs: list[ClaimInput] = []
+    for f in args.claims:
+        for claim, rec in _read_claims(Path(f)):
+            if claim.call_id != args.call_id:
+                continue
+            if rec is not None and rec.synthetic:
+                inputs.append(ClaimInput(claim, synthetic_transcript(rec, ctx.company), True))
+            else:
+                inputs.append(ClaimInput(claim, transcript))
+    if not inputs:
+        print(f"no claims for {args.call_id} in {', '.join(args.claims)}", file=sys.stderr)
+        return 1
+    kinds = {
+        "sec_filing": "CFO commentary filed with the SEC (8-K Exhibit 99.2)",
+        "third_party": "third-party transcript (not redistributed)",
+        "asr": "SpinCheck speech-to-text of the webcast",
+    }
+    t_source = (
+        f"[{kinds.get(transcript.source.kind.value, transcript.source.kind.value)}]"
+        f"({transcript.source.reference})"
+        if transcript is not None and transcript.source.reference.startswith("https://")
+        else kinds.get(transcript.source.kind.value, "none")
+        if transcript is not None
+        else "none"
+    )
+    report = build_report(
+        ctx, inputs, claims_source=", ".join(args.claims), transcript_source=t_source
+    )
+    out = Path(args.out) if args.out else Path("reports") / f"{args.call_id}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report.markdown, encoding="utf-8")
+    n = len(report.resolves)
+    print(f"{len(inputs)} claims, {n - report.unresolved_citations}/{n} citations resolve -> {out}")
+    return 1 if report.unresolved_citations else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -262,6 +301,12 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("files", nargs="+", help="gold JSONL files")
     ev.add_argument("--reviewed-only", action="store_true", help="skip unreviewed drafts")
     ev.set_defaults(func=cmd_eval_resolver)
+
+    rp = sub.add_parser("report", help="check a call's claims and write the post-call report")
+    rp.add_argument("call_id", help="e.g. NVDA-FY2026-Q3")
+    rp.add_argument("--claims", nargs="+", required=True, help="JSONL of claims or gold records")
+    rp.add_argument("--out", help="default: reports/<call_id>.md")
+    rp.set_defaults(func=cmd_report)
 
     args = p.parse_args(argv)
     result: int = args.func(args)

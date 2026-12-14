@@ -219,21 +219,22 @@ def _gap(gaap: Figure, ng: Figure) -> bool:
 
 
 def _apply_match(d: _Draft, m: Match, src: str, said: str) -> None:
+    """`src` states the official figure, e.g. "Official $57,006M"."""
     if m is Match.OK:
-        d.explanation.append(f"{src} matches what was said, at the precision it was said.")
+        d.explanation.append(f"{src}, which matches what was said at the precision it was said.")
     elif m is Match.ROUNDED_DOWN:
         d.rules.append("R-ROUNDED-DOWN")
-        d.explanation.append(f"{src}: the speaker rounded down (cautious, not spin).")
+        d.explanation.append(f"{src}; the speaker rounded down (cautious, not spin).")
     elif m is Match.ROUNDED_UP:
         d.flags.append(SpinFlag.ROUNDING_UP)
         d.rules.append("S-ROUNDING-UP")
         d.explanation.append(
-            f"{src} doesn't round to the number said; it was rounded up past the true value."
+            f"{src}, which doesn't round to the number said: it was rounded up past the true value."
         )
     else:
         d.status = VerdictStatus.FALSE
         d.rules.append("R-MISMATCH")
-        d.explanation.append(f"{src} contradicts the number said.")
+        d.explanation.append(f"{src}, which contradicts the number said.")
 
 
 # ---- changes ------------------------------------------------------------------------------

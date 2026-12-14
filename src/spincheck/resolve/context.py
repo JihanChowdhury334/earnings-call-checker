@@ -24,7 +24,7 @@ class CallContext:
     history: list[EarningsDocument]  # earlier releases and commentaries, newest first
     xbrl: XbrlFinancials | None
     guidance: GuidanceHistory
-    notes: list[str] = field(default_factory=list)
+    releases: dict[FiscalPeriod, EarningsDocument] = field(default_factory=dict)  # EX-99.1
 
     @property
     def documents(self) -> list[EarningsDocument]:
@@ -71,6 +71,7 @@ class CallContext:
             history=history,
             xbrl=xbrl,
             guidance=GuidanceHistory.from_documents(releases),
+            releases=releases,
         )
 
     @classmethod
