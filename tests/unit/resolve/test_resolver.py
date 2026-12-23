@@ -239,3 +239,19 @@ class TestFoundOnRealFilings:
             period={"fiscal_year": 2026, "fiscal_quarter": None, "span": "annual"},
         )
         assert check(claim, 2026, 4).status is VerdictStatus.UNVERIFIABLE
+
+    def test_gain_printed_in_parentheses_is_not_false(self) -> None:
+        claim = variant(
+            "NVDA-FY2026-Q3-c34",
+            "Net gains from equity securities were $727 million",
+            metric="other",
+            metric_raw="Gains from non-marketable equity securities and publicly-held equity securities, net",
+            segment=None,
+            basis="unspecified",
+            value={"kind": "level", "number": 727.0, "unit": "usd", "scale": "million"},
+            comparison={"type": "none", "baseline_period": None},
+            period={"fiscal_year": 2025, "fiscal_quarter": 4},
+        )
+        verdict = check(claim, 2025, 4)
+        assert verdict.status is VerdictStatus.UNVERIFIABLE
+        assert "R-LEVEL-SIGN" in verdict.rule_ids

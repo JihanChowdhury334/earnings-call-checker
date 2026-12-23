@@ -14,14 +14,15 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from spincheck.evaluation.gold import GoldRecord
-from spincheck.extract import Grounded
+from spincheck.extract import Grounded, LLMError
 from spincheck.resolve import CallContext, resolve
 from spincheck.resolve.numbers import FAVORABLE, stated_step
-from spincheck.schema import Claim, SpinFlag, Unit, ValueKind, Verdict, VerdictStatus
+from spincheck.schema import Claim, Metric, SpinFlag, Unit, ValueKind, Verdict, VerdictStatus
 from spincheck.transcript import Transcript
 
 Extract = Callable[[Transcript], Grounded]
@@ -112,7 +113,9 @@ def figure_coverage(t: Transcript, claims: list[Claim]) -> tuple[int, int]:
 def _same_claim(a: Claim, b: Claim) -> bool:
     kind_a = a.value.kind if a.value else None
     kind_b = b.value.kind if b.value else None
-    fields = ("metric", "metric_raw", "segment", "basis", "period", "claim_type")
+    fields = ["metric", "segment", "basis", "period", "claim_type"]
+    if a.metric is Metric.OTHER:
+        fields.append("metric_raw")
     return (
         kind_a is kind_b
         and a.comparison.type is b.comparison.type
@@ -183,41 +186,46 @@ def _replace(t: Transcript, claim: Claim, sentence: str) -> Transcript:
 
 
 def seed_errors(
-    ctx: CallContext, t: Transcript, verified: list[Claim], extract: Extract
+    ctx: CallContext, t: Transcript, verified: list[Claim], extract: Extract, workers: int = 1
 ) -> list[SeededError]:
-    out: list[SeededError] = []
-    for claim in verified:
-        for kind, sentence in _variants(claim):
-            changed = _replace(t, claim, sentence)
-            found = next(
-                (
-                    c
-                    for c in extract(changed).claims
-                    if c.source_span.quote == sentence and _same_claim(c, claim)
-                    and c.value != claim.value
-                ),
-                None,
-            )  # fmt: skip
-            if found is None:
-                outcome = Outcome.LOST
-            elif resolve(found, ctx, changed).status is VerdictStatus.VERIFIED:
-                outcome = Outcome.MISSED
-            else:
-                outcome = Outcome.CAUGHT
-            out.append(
-                SeededError(claim.claim_id, kind, claim.source_span.quote, sentence, outcome)
-            )
-    return out
+    def check(claim: Claim, kind: ErrorKind, sentence: str) -> SeededError:
+        changed = _replace(t, claim, sentence)
+        try:
+            claims = extract(changed).claims
+        except LLMError:  # an unusable reply finds nothing
+            claims = []
+        found = next(
+            (
+                c
+                for c in claims
+                if c.source_span.quote == sentence and _same_claim(c, claim)
+                and c.value != claim.value
+            ),
+            None,
+        )  # fmt: skip
+        if found is None:
+            outcome = Outcome.LOST
+        elif resolve(found, ctx, changed).status is VerdictStatus.VERIFIED:
+            outcome = Outcome.MISSED
+        else:
+            outcome = Outcome.CAUGHT
+        return SeededError(claim.claim_id, kind, claim.source_span.quote, sentence, outcome)
+
+    jobs = [(c, kind, sentence) for c in verified for kind, sentence in _variants(c)]
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(lambda job: check(*job), jobs))
 
 
-def evaluate_call(ctx: CallContext, t: Transcript, extract: Extract, *, seed: bool) -> CallResult:
+def evaluate_call(
+    ctx: CallContext, t: Transcript, extract: Extract, *, seed: bool, workers: int = 1
+) -> CallResult:
     grounded = extract(t)
     verdicts = [(c, resolve(c, ctx, t)) for c in grounded.claims]
     captured, figures = figure_coverage(t, grounded.claims)
     result = CallResult(t.call_id, verdicts, grounded.reject_counts, figures, captured)
     if seed:
         verified = [c for c, v in verdicts if v.status is VerdictStatus.VERIFIED]
-        result.seeded = seed_errors(ctx, t, verified, extract)
+        result.seeded = seed_errors(ctx, t, verified, extract, workers)
     return result
 
 
