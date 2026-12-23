@@ -389,6 +389,11 @@ def _direction_only(d: _Draft, claim: Claim, ch: _Change, src: str) -> None:
 
 
 def _record(claim: Claim, ctx: CallContext) -> _Draft:
+    if claim.period.fiscal_quarter is None:
+        return _unverifiable(
+            "Record full years aren't checked: only quarterly history is on file.",
+            "R-RECORD-ANNUAL",
+        )
     basis = Basis.GAAP if claim.basis is Basis.UNSPECIFIED else claim.basis
     current = level(
         ctx, claim.metric, claim.period, basis, segment=claim.segment, raw_label=claim.metric_raw
@@ -397,7 +402,6 @@ def _record(claim: Claim, ctx: CallContext) -> _Draft:
         return _unverifiable(
             f"No official {claim.metric_raw} for {claim.period.label()}.", "R-RECORD-NOT-FOUND"
         )
-    assert claim.period.fiscal_quarter is not None
     earlier: list[tuple[FiscalPeriod, Figure]] = []
     for q in ctx.calendar.quarters:
         if (q.fiscal_year, q.fiscal_quarter) >= (
