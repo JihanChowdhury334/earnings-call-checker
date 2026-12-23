@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -52,12 +53,13 @@ class ChatCompletionsClient:
         model: str,
         *,
         cache_dir: Path | None = None,
-        max_attempts: int = 4,
+        max_attempts: int = 6,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.model = model
         self.usage = Usage()
+        self._lock = threading.Lock()  # passages are sent in parallel
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._openrouter = httpx.URL(base_url).host.endswith("openrouter.ai")
         self._cache = cache_dir
@@ -94,12 +96,17 @@ class ChatCompletionsClient:
             },
         }
         if self._openrouter:
-            # Only hosts that enforce the schema and don't keep prompts.
-            body["provider"] = {"require_parameters": True, "data_collection": "deny"}
+            # Only hosts that enforce the schema and don't keep prompts, fastest first.
+            body["provider"] = {
+                "require_parameters": True,
+                "data_collection": "deny",
+                "sort": "throughput",
+            }
         key = hashlib.sha256(json.dumps([self._url, body], sort_keys=True).encode()).hexdigest()
         path = self._cache / f"{key}.json" if self._cache is not None else None
         if path is not None and path.exists():
-            self.usage.cache_hits += 1
+            with self._lock:
+                self.usage.cache_hits += 1
             return path.read_text(encoding="utf-8")
         content = self._post(body)
         if path is not None:
@@ -112,7 +119,8 @@ class ChatCompletionsClient:
         for attempt in range(self._max_attempts):
             if attempt:
                 self._sleep(2.0 ** (attempt - 1))
-            self.usage.requests += 1
+            with self._lock:
+                self.usage.requests += 1
             try:
                 r = self._http.post(self._url, json=body)
             except httpx.TransportError as exc:
@@ -125,8 +133,9 @@ class ChatCompletionsClient:
                 raise LLMError(f"HTTP {r.status_code}: {r.text[:300]}")
             data = r.json()
             used = data.get("usage") or {}
-            self.usage.input_tokens += used.get("prompt_tokens") or 0
-            self.usage.output_tokens += used.get("completion_tokens") or 0
+            with self._lock:
+                self.usage.input_tokens += used.get("prompt_tokens") or 0
+                self.usage.output_tokens += used.get("completion_tokens") or 0
             try:
                 choice = data["choices"][0]
                 content = choice["message"]["content"]

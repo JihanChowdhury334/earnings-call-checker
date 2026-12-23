@@ -340,7 +340,10 @@ def cmd_eval_pipeline(args: argparse.Namespace) -> int:
         for call_id in calls:
             ctx, transcript = load_call(client, call_id, data)
             assert transcript is not None
-            r = evaluate_call(ctx, transcript, extract, seed=args.extractor == "rules")
+            # Each planted error is another model call, so the LLM gets them on unseen text only.
+            seed = args.extractor == "rules" or split == "held_out"
+            workers = 1 if args.extractor == "rules" else 8
+            r = evaluate_call(ctx, transcript, extract, seed=seed, workers=workers)
             results.append(r)
             if gold_file.stem == call_id:
                 found, missed = gold_recall(load_gold(gold_file), [c for c, _ in r.verdicts])

@@ -185,6 +185,13 @@ def _level(claim: Claim, ctx: CallContext) -> _Draft:
     primary_basis = Basis.GAAP if Basis.GAAP in figs else next(iter(figs))
     primary = figs[primary_basis]
     m = check(primary)
+    if claim.metric is Metric.OTHER and stated * primary.value < 0:
+        # A cash-flow table prints a gain in parentheses, because it is subtracted there (F-022).
+        return _unverifiable(
+            f"Official {primary.label} has the opposite sign, which may only be how the table "
+            "presents it.",
+            "R-LEVEL-SIGN",
+        )
     d = _Draft(VerdictStatus.VERIFIED, [], primary.value, primary.unit, rules=["R-LEVEL"])
     d.cite(primary)
     said = claim.source_span.quote
