@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
+from spincheck.companies import Company
 from spincheck.config import Settings
 from spincheck.evaluation.gold import GoldRecord, load_gold
 from spincheck.evaluation.review import render_sheet
+from spincheck.extract import Grounded, LLMError
 from spincheck.official import OfficialData
 from spincheck.schema import Claim, Unit
-from spincheck.sources.edgar.client import EdgarClient
+from spincheck.sources.edgar.client import EdgarClient, EdgarError
 from spincheck.transcript import (
+    SourceKind,
+    Transcript,
     parse_call_id,
     parse_plain_transcript,
     transcript_from_cfo_commentary,
@@ -20,8 +25,25 @@ from spincheck.transcript import (
 from spincheck.transcript.store import save_transcript
 
 
-def _client(offline: bool) -> EdgarClient:
-    return EdgarClient.from_settings(Settings(), offline=offline)
+def _client(args: argparse.Namespace) -> EdgarClient:
+    if args.sample:
+        from spincheck.sample import sample_client
+
+        return sample_client()
+    return EdgarClient.from_settings(Settings(), offline=args.offline)
+
+
+def _extractor(args: argparse.Namespace, company: Company) -> Callable[[Transcript], Grounded]:
+    from spincheck.extract import ChatCompletionsClient, extract_with_llm, extract_with_rules
+
+    if args.extractor == "rules":
+        return lambda t: extract_with_rules(t, company)
+    # The key is only needed here; SEC settings aren't, so --sample works with just a key.
+    settings = (
+        Settings(sec_user_agent="SpinCheck unused@example.com") if args.sample else Settings()
+    )
+    llm = ChatCompletionsClient.from_settings(settings)
+    return lambda t: extract_with_llm(t, company, llm)
 
 
 def _fmt(value: float, unit: Unit) -> str:
@@ -41,7 +63,7 @@ def _quarter(arg: str) -> tuple[int, int]:
 
 
 def cmd_calendar(args: argparse.Namespace) -> int:
-    data = OfficialData(_client(args.offline), args.ticker)
+    data = OfficialData(_client(args), args.ticker)
     for q in data.calendar.quarters[-args.last :]:
         print(f"{q.label:12} {q.start} to {q.end}  ({q.days} days, {q.source})")
     nxt = data.calendar.quarters[-1]
@@ -56,7 +78,7 @@ def cmd_calendar(args: argparse.Namespace) -> int:
 
 
 def cmd_release(args: argparse.Namespace) -> int:
-    data = OfficialData(_client(args.offline), args.ticker)
+    data = OfficialData(_client(args), args.ticker)
     fy, fq = _quarter(args.quarter)
     doc = data.release(fy, fq, args.doc)
     if doc is None:
@@ -88,7 +110,7 @@ def cmd_release(args: argparse.Namespace) -> int:
 
 
 def cmd_guidance(args: argparse.Namespace) -> int:
-    data = OfficialData(_client(args.offline), args.ticker)
+    data = OfficialData(_client(args), args.ticker)
     history, docs = data.guidance_history(args.quarters)
     print("| Target | Metric | Basis | Guided | Actual | Result | Guided in | Source |")
     print("|---|---|---|---|---|---|---|---|")
@@ -122,7 +144,7 @@ def cmd_guidance(args: argparse.Namespace) -> int:
 def cmd_transcript(args: argparse.Namespace) -> int:
     ticker, period = parse_call_id(args.call_id)
     assert period.fiscal_quarter is not None
-    data = OfficialData(_client(args.offline), ticker)
+    data = OfficialData(_client(args), ticker)
     if args.file:
         roles = dict(r.split("=", 1) for r in args.role)
         t = parse_plain_transcript(
@@ -170,12 +192,11 @@ def cmd_eval_resolver(args: argparse.Namespace) -> int:
     from spincheck.pipeline import load_call
     from spincheck.resolve import CallContext, resolve
     from spincheck.schema import Verdict
-    from spincheck.transcript import Transcript
 
     records = [r for f in args.files for r in load_gold(Path(f))]
     if args.reviewed_only:
         records = [r for r in records if r.scored]
-    client = _client(args.offline)
+    client = _client(args)
     calls: dict[str, tuple[CallContext, Transcript | None]] = {}
 
     def call(call_id: str) -> tuple[CallContext, Transcript | None]:
@@ -227,8 +248,16 @@ def cmd_report(args: argparse.Namespace) -> int:
     from spincheck.pipeline import load_call
     from spincheck.report import ClaimInput, build_report
 
-    ctx, transcript = load_call(_client(args.offline), args.call_id)
+    ctx, transcript = load_call(_client(args), args.call_id)
     inputs: list[ClaimInput] = []
+    claims_source = ", ".join(args.claims)
+    if not args.claims:
+        if transcript is None:
+            print("no transcript; load one with `spincheck transcript`", file=sys.stderr)
+            return 1
+        grounded = _extractor(args, ctx.company)(transcript)
+        inputs = [ClaimInput(c, transcript) for c in grounded.claims]
+        claims_source = f"extracted from the transcript ({args.extractor})"
     for f in args.claims:
         for claim, rec in _read_claims(Path(f)):
             if claim.call_id != args.call_id:
@@ -238,7 +267,7 @@ def cmd_report(args: argparse.Namespace) -> int:
             else:
                 inputs.append(ClaimInput(claim, transcript))
     if not inputs:
-        print(f"no claims for {args.call_id} in {', '.join(args.claims)}", file=sys.stderr)
+        print(f"no claims found for {args.call_id}", file=sys.stderr)
         return 1
     kinds = {
         "sec_filing": "CFO commentary filed with the SEC (8-K Exhibit 99.2)",
@@ -253,9 +282,7 @@ def cmd_report(args: argparse.Namespace) -> int:
         if transcript is not None
         else "none"
     )
-    report = build_report(
-        ctx, inputs, claims_source=", ".join(args.claims), transcript_source=t_source
-    )
+    report = build_report(ctx, inputs, claims_source=claims_source, transcript_source=t_source)
     out = Path(args.out) if args.out else Path("reports") / f"{args.call_id}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report.markdown, encoding="utf-8")
@@ -264,9 +291,111 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 1 if report.unresolved_citations else 0
 
 
+def cmd_check(args: argparse.Namespace) -> int:
+    """Check one sentence, as if it had been said on the call."""
+    from spincheck.pipeline import load_call
+    from spincheck.report.markdown import STATUS_NAMES, citation_text
+    from spincheck.resolve import resolve
+
+    ctx, _ = load_call(_client(args), args.call)
+    assert ctx.period.fiscal_quarter is not None
+    t = parse_plain_transcript(
+        f"Speaker -- Chief Financial Officer\n{args.sentence}",
+        company=ctx.company,
+        fiscal_year=ctx.period.fiscal_year,
+        fiscal_quarter=ctx.period.fiscal_quarter,
+        reference="typed on the command line",
+        source_kind=SourceKind.SYNTHETIC,
+    )
+    claims = _extractor(args, ctx.company)(t).claims
+    if not claims:
+        print("No checkable claim found in that sentence.")
+        return 1
+    for c in claims:
+        v = resolve(c, ctx, t)
+        flags = "".join(f" [{f.value}]" for f in v.flags)
+        print(f"{STATUS_NAMES[v.status].upper()}{flags}  {c.metric_raw}")
+        print(f"  {v.explanation}")
+        for cite in v.citations:
+            print(f"  source: {citation_text(cite)}")
+    return 0
+
+
+def cmd_eval_pipeline(args: argparse.Namespace) -> int:
+    """Extract, resolve and seed errors on the bundled NVIDIA quarters."""
+    import json
+
+    from spincheck.evaluation.pipeline import evaluate_call, gold_recall, summarize
+    from spincheck.pipeline import load_call
+    from spincheck.sample import DEV_CALLS, HELD_OUT_CALLS, TICKER, sample_client
+
+    args.sample = True
+    client = sample_client()
+    data = OfficialData(client, TICKER)
+    extract = _extractor(args, data.company)
+    report: dict[str, object] = {"extractor": args.extractor}
+    gold_file = Path("eval/gold/NVDA-FY2026-Q3.jsonl")
+    for split, calls in (("development", DEV_CALLS), ("held_out", HELD_OUT_CALLS)):
+        results = []
+        for call_id in calls:
+            ctx, transcript = load_call(client, call_id, data)
+            assert transcript is not None
+            r = evaluate_call(ctx, transcript, extract, seed=args.extractor == "rules")
+            results.append(r)
+            if gold_file.stem == call_id:
+                found, missed = gold_recall(load_gold(gold_file), [c for c, _ in r.verdicts])
+                report["gold"] = {
+                    "call": call_id,
+                    "found": found,
+                    "of": found + len(missed),
+                    "missed": missed,
+                }
+        report[split] = summarize(results)
+    out = Path(args.out) if args.out else Path(f"eval/results/pipeline-{args.extractor}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(report, indent=2) + "\n"
+    out.write_text(text, encoding="utf-8")
+    print(text + f"saved {out}")
+    return 0
+
+
+def cmd_site(args: argparse.Namespace) -> int:
+    """The interactive report: every bundled quarter in one self-contained page."""
+    from spincheck.pipeline import load_call
+    from spincheck.report import ClaimInput, build_report
+    from spincheck.report.html import call_data, render_site
+    from spincheck.sample import DEV_CALLS, HELD_OUT_CALLS, TICKER, sample_client
+
+    args.sample = True
+    client = sample_client()
+    data = OfficialData(client, TICKER)
+    extract = _extractor(args, data.company)
+    calls = []
+    for call_id in reversed(DEV_CALLS[1:] + HELD_OUT_CALLS):  # the first has no history on file
+        ctx, transcript = load_call(client, call_id, data)
+        assert transcript is not None
+        inputs = [ClaimInput(c, transcript) for c in extract(transcript).claims]
+        report = build_report(ctx, inputs, claims_source="", transcript_source="")
+        if report.unresolved_citations:
+            print(f"{call_id}: a citation doesn't resolve", file=sys.stderr)
+            return 1
+        calls.append(call_data(ctx, transcript, report.checked))
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render_site(calls), encoding="utf-8")
+    print(f"{len(calls)} calls, {sum(len(c['claims']) for c in calls)} claims -> {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="spincheck", description="Earnings-call fact-checker")
     p.add_argument("--offline", action="store_true", help="use only cached SEC data")
+    p.add_argument(
+        "--sample", action="store_true", help="use the NVIDIA filings in this repo: no setup needed"
+    )
+    p.add_argument(
+        "--extractor", choices=("rules", "llm"), default="rules", help="llm needs LLM_API_KEY"
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
     c = sub.add_parser("calendar", help="show a company's fiscal quarters")
@@ -304,12 +433,31 @@ def main(argv: list[str] | None = None) -> int:
 
     rp = sub.add_parser("report", help="check a call's claims and write the post-call report")
     rp.add_argument("call_id", help="e.g. NVDA-FY2026-Q3")
-    rp.add_argument("--claims", nargs="+", required=True, help="JSONL of claims or gold records")
+    rp.add_argument(
+        "--claims", nargs="+", default=[], help="JSONL of claims; default: extract them"
+    )
     rp.add_argument("--out", help="default: reports/<call_id>.md")
     rp.set_defaults(func=cmd_report)
 
+    ck = sub.add_parser("check", help="check one sentence against a call's filings")
+    ck.add_argument("sentence", help='e.g. "Revenue was $59.0 billion, up 62% from a year ago."')
+    ck.add_argument("--call", default="NVDA-FY2026-Q3", help="default: %(default)s")
+    ck.set_defaults(func=cmd_check)
+
+    ep = sub.add_parser("eval-pipeline", help="score the whole pipeline on bundled filings")
+    ep.add_argument("--out", help="default: eval/results/pipeline-<extractor>.json")
+    ep.set_defaults(func=cmd_eval_pipeline)
+
+    st = sub.add_parser("site", help="build the interactive report from bundled filings")
+    st.add_argument("--out", default="docs/index.html", help="default: %(default)s")
+    st.set_defaults(func=cmd_site)
+
     args = p.parse_args(argv)
-    result: int = args.func(args)
+    try:
+        result: int = args.func(args)
+    except (LLMError, EdgarError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return result
 
 

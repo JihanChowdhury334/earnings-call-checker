@@ -166,3 +166,44 @@ became a regression test says so.
 - Handling: Gold draft corrected to verified, citing the FY2025 Q3 release. Lesson: a
   disagreement can mean the answer key is wrong, which is why every record gets human review.
 - Regression test: `tests/unit/resolve/test_resolver.py::TestGoldAgreement`
+
+## F-016: "3%" was read at the precision of "$3.0 billion"
+- Found: 2026-12-23, stage 8, first run on every quarter
+- Case: NVDA FY2025 Q4: "Networking revenue was $3.0 billion, down 9% from a year ago and down
+  3% sequentially." The true change is -3.29%.
+- What happened: Called false. The precision lookup matched the first "3" in the sentence, the
+  dollar amount, and demanded accuracy to 0.1%.
+- Handling: Fixed. Dollar amounts and percentages are matched separately.
+- Regression test: `tests/unit/resolve/test_resolver.py::TestFoundOnRealFilings`
+
+## F-017: Shareholder returns came out as $0M
+- Found: 2026-12-23, stage 8, first run on every quarter
+- Case: NVDA FY2025 Q1 to Q3. The cash flow statement's last part is a separate table that
+  doesn't repeat "(In millions)".
+- What happened: Values were used without a scale, so $7.8 billion was called false.
+- Handling: Fixed by applying D-027 to row lookups: no known scale, no value. These claims are
+  now unverifiable. Carrying the scale over from the table above would recover them.
+- Regression test: same class as F-016
+
+## F-018: A small rise was called "flat, not up"
+- Found: 2026-12-23, stage 8, first run on every quarter
+- Case: NVDA FY2025 Q3: non-GAAP gross margin "increased from a year ago"; both print as 75.0%.
+- What happened: Called false, though the filing can't show a change that small.
+- Handling: Fixed. A direction hidden by printed rounding is unverifiable.
+- Regression test: same class as F-016
+
+## F-019: A record fiscal year crashed the resolver
+- Found: 2026-12-23, stage 8, on the unseen quarters after the extractor was frozen
+- Case: NVDA FY2026 Q4: "Fiscal year revenue was a record $215.9 billion."
+- What happened: The record rule assumed a quarter and hit an assertion.
+- Handling: Fixed. Record years are unverifiable, because only quarterly history is on file.
+- Regression test: same class as F-016
+
+## F-020: New segments and wording are missed
+- Found: 2026-12-23, stage 8, on the unseen quarters
+- Case: NVDA FY2027: "Edge Computing revenue", "ACIE revenue", "marketable debt securities",
+  "we expect GAAP and non-GAAP tax rates to be between ..."; and one sentence split by a page
+  break in FY2026 Q4.
+- What happened: No claim was produced.
+- Handling: Not fixed, on purpose (D-050). It is the main thing the LLM extractor should improve.
+- Regression test: none

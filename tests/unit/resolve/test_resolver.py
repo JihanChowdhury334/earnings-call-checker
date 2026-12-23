@@ -192,3 +192,50 @@ class TestContext:
         rec = gold()["NVDA-FY2026-Q2-s05"]
         t = synthetic_transcript(rec, get_company("NVDA"), ROOT)
         assert surroundings(rec.claim, t) == rec.claim.source_span.quote
+
+
+class TestFoundOnRealFilings:
+    """Regressions from running the pipeline on every NVIDIA quarter (F-016 to F-019)."""
+
+    def test_percent_not_read_at_the_precision_of_a_dollar_amount(self) -> None:
+        quote = (
+            "Networking revenue was $3.0 billion, down 9% from a year ago and down 3% sequentially."
+        )
+        claim = variant(
+            "NVDA-FY2026-Q3-c14",
+            quote,
+            value={"number": -3.0},
+            direction="down",
+            period={"fiscal_year": 2025, "fiscal_quarter": 4},
+            comparison={"baseline_period": {"fiscal_year": 2025, "fiscal_quarter": 3}},
+        )
+        assert check(claim, 2025, 4).status is VerdictStatus.VERIFIED  # really -3.29%
+
+    def test_table_without_a_scale_is_not_used(self) -> None:
+        claim = variant(
+            "NVDA-FY2026-Q3-c41",
+            "We utilized cash of $7.8 billion towards shareholder returns",
+            value={"number": 7.8},
+            period={"fiscal_year": 2025, "fiscal_quarter": 1},
+        )
+        assert check(claim, 2025, 1).status is VerdictStatus.UNVERIFIABLE
+
+    def test_move_hidden_by_rounding_is_not_false(self) -> None:
+        claim = variant(
+            "NVDA-FY2026-Q3-c22",
+            "non-GAAP gross margins increased from a year ago",
+            direction="up",
+            period={"fiscal_year": 2025, "fiscal_quarter": 3},
+            comparison={"baseline_period": {"fiscal_year": 2024, "fiscal_quarter": 3}},
+        )
+        verdict = check(claim, 2025, 3)  # both print as 75.0%
+        assert verdict.status is VerdictStatus.UNVERIFIABLE
+        assert "R-DIRECTION-WITHIN-ROUNDING" in verdict.rule_ids
+
+    def test_record_fiscal_year_does_not_crash(self) -> None:
+        claim = variant(
+            "NVDA-FY2026-Q3-c04",
+            "Fiscal year revenue was a record",
+            period={"fiscal_year": 2026, "fiscal_quarter": None, "span": "annual"},
+        )
+        assert check(claim, 2026, 4).status is VerdictStatus.UNVERIFIABLE

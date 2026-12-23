@@ -93,9 +93,11 @@ and applies written-down rules. This gives us:
 | `sources/press_release.py` | Parse 8-K Ex. 99.1 tables: GAAP, non-GAAP reconciliation, outlook |
 | `sources/guidance.py` | Guidance history: past outlooks vs actuals |
 | `transcript/` | Load transcripts into speaker turns with character offsets |
-| `extract/` | `LLMClient` protocol, providers, versioned prompts, claim extractor |
+| `extract/` | Rules extractor, LLM extractor with its `LLMClient` interface and versioned prompt, and the grounding check both pass through |
 | `resolve/` | What was public at call time (`context`), official-number lookup (`lookup`), precision-aware number matching (`numbers`), verdicts and the four spin rules (`resolver`) |
-| `report/` | Post-call Markdown report (`markdown`) and the citation check (`citations`) |
+| `report/` | Markdown report (`markdown`), interactive page (`html`), citation check (`citations`) |
+| `evaluation/` | Gold-set scoring, and the label-free pipeline evaluation (`pipeline`) |
+| `sample.py` | Offline mode on the filings in `tests/fixtures` |
 | `asr/` | Speech-to-text (stretch goal for V1) |
 
 ## 4. Data sources
@@ -162,7 +164,7 @@ an XBRL fact (concept, period, dimensions), a table cell (table, row, column), o
 
 **V1 is done when stages 0–10 pass on transcripts.** Stage 11 is a stretch goal.
 
-**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted: 47 real claims from the NVDA Q3 FY26 CFO Commentary plus 7 synthetic spin cases (`eval/gold/`), review sheets in `eval/review/`; waiting on hand review and a full call transcript for Q&A claims. Stage 9 (resolver + spin rules) done (2026-12-12): 54/54 gold claims resolve to their labels (an upper bound, see D-046). Stage 10 (report) done (2026-12-14) on gold claims: `reports/`, every citation checked (83/83 resolve). Stage 8 (LLM extraction) waits on an API key; once it runs, the same report is produced from extracted claims.
+**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted: 47 real claims from the NVDA Q3 FY26 CFO Commentary plus 7 synthetic spin cases (`eval/gold/`), review sheets in `eval/review/`; waiting on hand review and a full call transcript for Q&A claims. Stage 9 (resolver + spin rules) done (2026-12-12): 54/54 gold claims resolve to their labels (an upper bound, see D-046). Stage 10 (report) done (2026-12-14) on gold claims: `reports/`, every citation checked (83/83 resolve). Stage 8 (extraction) built (2026-12-23): the rules extractor is scored on 12 quarters, 4 of them unseen (README); the LLM extractor is built and tested against a fake endpoint, and a live score waits on an API key.
 
 ### First test case
 

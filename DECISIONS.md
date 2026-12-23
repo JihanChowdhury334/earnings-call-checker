@@ -557,3 +557,46 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
 - **Tradeoffs**: Markdown only for now (renders on GitHub; HTML can come later). The report
   reads claims from a file, so until stage 8 runs it uses the hand-labeled gold claims, which
   it says in the header.
+
+## D-048: Extractors return drafts; code turns them into claims
+*2026-12-23, Stage 8*
+
+- **Decision**: An extractor returns `DraftClaim`s: the quote, the number as said, and a period
+  relative to the quarter ("year_ago_quarter"). `ground()` rejects a draft if its quote isn't in
+  the speaker's turn word for word, its number isn't in the quote, or its segment doesn't exist.
+  It then works out fiscal periods and offsets.
+- **Why**: A model is good at copying and bad at counting characters and fiscal calendars.
+  Anything checkable by code shouldn't be trusted to a model, and rejects are counted by reason.
+- **Tradeoffs**: Grounding proves the words were said, not that they were read correctly. A
+  draft with the wrong comparison or basis still passes.
+
+## D-049: A rules extractor first, as the baseline
+*2026-12-23, Stage 8*
+
+- **Decision**: Build a pattern-based extractor alongside the LLM one, behind the same
+  interface, and make it the default.
+- **Why**: It is free, repeatable and needs no key, so the demo and CI run the whole pipeline.
+  It also gives the LLM something to beat: a model that can't outscore it isn't worth paying for.
+- **Alternatives**: LLM only (nothing runs without a key, and no baseline).
+- **Tradeoffs**: Patterns fit written, formulaic text. New wording and new segments are missed.
+
+## D-050: Tune on old quarters, freeze, then score new ones
+*2026-12-23, Stage 8*
+
+- **Decision**: The rules were written on NVIDIA FY2024 Q4 to FY2026 Q3, committed (70f119d),
+  then run on FY2026 Q4 to FY2027 Q3. What they miss there is reported, not patched.
+- **Why**: D-046 noted that 54/54 on gold claims was an upper bound. Splitting by time matches
+  real use: the next quarter is always unseen.
+- **Tradeoffs**: Known misses stay in `rules-v1`. Fixing them makes a v2 that needs newer
+  quarters, or another company, for an honest score.
+
+## D-051: Measure with filed text and planted errors, not only labels
+*2026-12-23, Stage 8*
+
+- **Decision**: `spincheck eval-pipeline` reports false alarms on filed commentary, the share of
+  figures captured, and the share of planted errors caught end to end. An error counts as caught
+  when the claim is no longer verified.
+- **Why**: Hand labels are slow and the draft set is small. Filed numbers are right almost by
+  definition, and a planted error is wrong by construction, so both come with free labels.
+- **Tradeoffs**: Planted errors are simple. They say little about subtle spin, and "caught"
+  doesn't check that the right flag was raised.

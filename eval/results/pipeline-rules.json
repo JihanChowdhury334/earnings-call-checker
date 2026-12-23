@@ -1,0 +1,95 @@
+{
+  "extractor": "rules",
+  "gold": {
+    "call": "NVDA-FY2026-Q3",
+    "found": 47,
+    "of": 47,
+    "missed": []
+  },
+  "development": {
+    "calls": [
+      "NVDA-FY2024-Q4",
+      "NVDA-FY2025-Q1",
+      "NVDA-FY2025-Q2",
+      "NVDA-FY2025-Q3",
+      "NVDA-FY2025-Q4",
+      "NVDA-FY2026-Q1",
+      "NVDA-FY2026-Q2",
+      "NVDA-FY2026-Q3"
+    ],
+    "claims": 444,
+    "verdicts": {
+      "verified": 370,
+      "unverifiable": 69,
+      "misleading": 5
+    },
+    "flags": {
+      "guidance_cut": 5
+    },
+    "false_alarms": 0,
+    "figures": 475,
+    "figures_captured": 358,
+    "drafts_rejected": {},
+    "seeded_errors": {
+      "wrong_number": {
+        "n": 302,
+        "caught": 302,
+        "missed": 0,
+        "lost": 0
+      },
+      "rounded_up": {
+        "n": 195,
+        "caught": 176,
+        "missed": 19,
+        "lost": 0
+      },
+      "wrong_direction": {
+        "n": 138,
+        "caught": 138,
+        "missed": 0,
+        "lost": 0
+      }
+    }
+  },
+  "held_out": {
+    "calls": [
+      "NVDA-FY2026-Q4",
+      "NVDA-FY2027-Q1",
+      "NVDA-FY2027-Q2",
+      "NVDA-FY2027-Q3"
+    ],
+    "claims": 158,
+    "verdicts": {
+      "verified": 144,
+      "unverifiable": 10,
+      "misleading": 4
+    },
+    "flags": {
+      "guidance_cut": 4
+    },
+    "false_alarms": 0,
+    "figures": 196,
+    "figures_captured": 120,
+    "drafts_rejected": {},
+    "seeded_errors": {
+      "wrong_number": {
+        "n": 109,
+        "caught": 107,
+        "missed": 2,
+        "lost": 0
+      },
+      "rounded_up": {
+        "n": 65,
+        "caught": 57,
+        "missed": 8,
+        "lost": 0
+      },
+      "wrong_direction": {
+        "n": 40,
+        "caught": 40,
+        "missed": 0,
+        "lost": 0
+      }
+    }
+  }
+}

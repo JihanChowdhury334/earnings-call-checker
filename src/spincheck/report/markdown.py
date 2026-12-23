@@ -84,24 +84,27 @@ _SOURCE_NAMES = {
 }
 
 
-def citation_text(c: Citation) -> str:
-    """'Press release (8-K, 2025-11-19): "Summary / GAAP", row "Revenue", column "Q3 FY26"'."""
-    src = f"{_SOURCE_NAMES.get(c.source_type, c.source_type.value)} ({c.form}, filed {c.filed})"
+def citation_source(c: Citation) -> str:
+    return f"{_SOURCE_NAMES.get(c.source_type, c.source_type.value)} ({c.form}, filed {c.filed})"
+
+
+def citation_place(c: Citation) -> str:
     loc = c.locator
     if isinstance(loc, TableLocator):
-        where = (
+        return (
             f'table "{_short_title(loc.table_title)}", row "{loc.row_label}", '
             f'column "{loc.column_label}"'
         )
-    elif isinstance(loc, TextLocator):
-        where = f'"{loc.quote.lstrip(chr(0x2022)).strip()[:80]}"'
-    else:
-        assert isinstance(loc, XbrlLocator)
-        span = (
-            f"{loc.period_start} to {loc.period_end}" if loc.period_start else str(loc.period_end)
-        )
-        where = f"`{loc.concept}`, {span}"
-    return f"[{src}]({c.document_url}): {where}"
+    if isinstance(loc, TextLocator):
+        return f'"{loc.quote.lstrip(chr(0x2022)).strip()[:80]}"'
+    assert isinstance(loc, XbrlLocator)
+    span = f"{loc.period_start} to {loc.period_end}" if loc.period_start else str(loc.period_end)
+    return f"`{loc.concept}`, {span}"
+
+
+def citation_text(c: Citation) -> str:
+    """'Press release (8-K, 2025-11-19): "Summary / GAAP", row "Revenue", column "Q3 FY26"'."""
+    return f"[{citation_source(c)}]({c.document_url}): {citation_place(c)}"
 
 
 Resolves = dict[tuple[str, int], bool]  # (claim_id, citation index) -> found in the filing
