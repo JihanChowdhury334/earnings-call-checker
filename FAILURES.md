@@ -207,3 +207,34 @@ became a regression test says so.
 - What happened: No claim was produced.
 - Handling: Not fixed, on purpose (D-050). It is the main thing the LLM extractor should improve.
 - Regression test: none
+
+## F-021: The model put real numbers under the wrong label
+- Found: 2026-12-23, stage 8, first live runs of the LLM extractor on development quarters
+- Case: "Cash, cash equivalents and marketable securities were $26.0 billion" came back as net
+  income; "Sales of our H20 products were $4.6 billion" as company revenue; "Accounts receivable
+  was $33.4 billion with 53 days sales outstanding" as a $53 receivable.
+- What happened: The quote and the number were both in the text, so grounding passed them, and
+  the resolver called 45 true statements false.
+- Handling: Fixed (D-052). Labels are checked against the quote like numbers are. A metric the
+  quote doesn't name becomes `other`; a unit, period or hypothetical the quote contradicts is
+  rejected. 45 false alarms became 0 on the same quarters.
+- Regression test: `tests/unit/extract/test_llm.py`, cases copied from the real replies
+
+## F-022: A gain was called false because a table shows it in parentheses
+- Found: 2026-12-23, stage 8, live LLM run on development quarters
+- Case: NVDA FY2025 Q4: "Net gains from ... equity securities ... were $727 million". The cash
+  flow statement lists (727), because gains are subtracted there.
+- What happened: Called false.
+- Handling: Fixed. For figures found by row label, an opposite sign alone is unverifiable.
+- Regression test: `tests/unit/resolve/test_resolver.py::TestFoundOnRealFilings`
+
+## F-023: A new segment was filed under an old one
+- Found: 2026-12-23, stage 8, live LLM run on the unseen quarters after the extractor was frozen
+- Case: NVDA FY2027 Q1: "Edge Computing revenue for the first quarter was $6.4 billion, up 29%
+  from a year ago and up 10% sequentially." NVIDIA introduced this segment in 2026.
+- What happened: The model picked the closest segment it was offered, Compute & Networking, and
+  gave the metric as plain "revenue". The label check allows plain "revenue", because a segment
+  can come from the sentence before. All three claims were called false.
+- Handling: Not fixed, on purpose (D-050). These are the 3 false alarms in the reported score.
+  A check that a segment is named in the quote or just before it would stop this.
+- Regression test: none

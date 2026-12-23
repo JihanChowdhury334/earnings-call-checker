@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from spincheck.evaluation.gold import GoldRecord
-from spincheck.extract import Grounded
+from spincheck.extract import Grounded, LLMError
 from spincheck.resolve import CallContext, resolve
 from spincheck.resolve.numbers import FAVORABLE, stated_step
 from spincheck.schema import Claim, Metric, SpinFlag, Unit, ValueKind, Verdict, VerdictStatus
@@ -190,10 +190,14 @@ def seed_errors(
 ) -> list[SeededError]:
     def check(claim: Claim, kind: ErrorKind, sentence: str) -> SeededError:
         changed = _replace(t, claim, sentence)
+        try:
+            claims = extract(changed).claims
+        except LLMError:  # an unusable reply finds nothing
+            claims = []
         found = next(
             (
                 c
-                for c in extract(changed).claims
+                for c in claims
                 if c.source_span.quote == sentence and _same_claim(c, claim)
                 and c.value != claim.value
             ),

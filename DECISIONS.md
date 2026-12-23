@@ -600,3 +600,28 @@ Format: **Decision**, **Why**, **Alternatives**, **Tradeoffs**.
   definition, and a planted error is wrong by construction, so both come with free labels.
 - **Tradeoffs**: Planted errors are simple. They say little about subtle spin, and "caught"
   doesn't check that the right flag was raised.
+
+## D-052: Check the model's labels against the quote, not only its numbers
+*2026-12-23, Stage 8*
+
+- **Decision**: After the quote and number checks, code also checks the labels. A metric the
+  quote doesn't name becomes `other`, which is looked up by the speaker's own words. A unit,
+  period or hypothetical that the quote contradicts is rejected. Ranges the model worked out
+  itself are dropped.
+- **Why**: On the first live runs the model rarely invented a number, but it often put a real one
+  under the wrong label (F-021). A better prompt helped less than checking the output did.
+- **Alternatives**: More prompt rules (tried first, and cash still came back as net income); a
+  second model as judge (breaks D-001).
+- **Tradeoffs**: The name patterns are English and need a line per metric.
+
+## D-053: Rules stay the default; the LLM is the wider net
+*2026-12-23, Stage 8*
+
+- **Decision**: Keep `rules` as the default extractor and offer `llm` as an option.
+- **Why**: On the unseen quarters the LLM captured 84% of figures against 61%, but raised 3 false
+  alarms against 0 and caught 84% of planted errors against 95%. For a tool that calls people
+  wrong, a false alarm costs more than a missed claim.
+- **Alternatives**: LLM by default; merging both outputs (not built or measured).
+- **Protocol**: Prompt and checks were tuned on the first 8 quarters and committed (44da9ed)
+  before the last 4 were run. A cap on reply length and handling of unusable replies during the
+  planted-error test were added after that commit; neither changes what a normal reply says.

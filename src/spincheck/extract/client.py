@@ -19,6 +19,8 @@ import httpx
 
 from spincheck.config import Settings
 
+# Far above any real reply (about 2,000). Stops a model that has started repeating itself.
+MAX_REPLY_TOKENS = 4000
 RETRYABLE = frozenset({408, 429, 500, 502, 503, 504})
 
 
@@ -122,7 +124,7 @@ class ChatCompletionsClient:
             with self._lock:
                 self.usage.requests += 1
             try:
-                r = self._http.post(self._url, json=body)
+                r = self._http.post(self._url, json={**body, "max_tokens": MAX_REPLY_TOKENS})
             except httpx.TransportError as exc:
                 problem = type(exc).__name__
                 continue

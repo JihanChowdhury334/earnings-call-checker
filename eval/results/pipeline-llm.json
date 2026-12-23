@@ -1,0 +1,120 @@
+{
+  "extractor": "llm",
+  "gold": {
+    "call": "NVDA-FY2026-Q3",
+    "found": 36,
+    "of": 47,
+    "missed": [
+      "NVDA-FY2026-Q3-c01",
+      "NVDA-FY2026-Q3-c04",
+      "NVDA-FY2026-Q3-c05",
+      "NVDA-FY2026-Q3-c08",
+      "NVDA-FY2026-Q3-c09",
+      "NVDA-FY2026-Q3-c12",
+      "NVDA-FY2026-Q3-c32",
+      "NVDA-FY2026-Q3-c33",
+      "NVDA-FY2026-Q3-c38",
+      "NVDA-FY2026-Q3-c39",
+      "NVDA-FY2026-Q3-c40"
+    ]
+  },
+  "development": {
+    "calls": [
+      "NVDA-FY2024-Q4",
+      "NVDA-FY2025-Q1",
+      "NVDA-FY2025-Q2",
+      "NVDA-FY2025-Q3",
+      "NVDA-FY2025-Q4",
+      "NVDA-FY2026-Q1",
+      "NVDA-FY2026-Q2",
+      "NVDA-FY2026-Q3"
+    ],
+    "claims": 465,
+    "verdicts": {
+      "verified": 291,
+      "unverifiable": 169,
+      "misleading": 5
+    },
+    "flags": {
+      "guidance_cut": 5
+    },
+    "false_alarms": 0,
+    "figures": 475,
+    "figures_captured": 395,
+    "drafts_rejected": {
+      "annual_figure_as_quarterly": 4,
+      "wrong_unit": 18,
+      "number_not_in_quote": 21,
+      "quote_not_in_transcript": 4,
+      "hypothetical": 2
+    },
+    "seeded_errors": {
+      "wrong_number": {
+        "n": 0,
+        "caught": 0,
+        "missed": 0,
+        "lost": 0
+      },
+      "rounded_up": {
+        "n": 0,
+        "caught": 0,
+        "missed": 0,
+        "lost": 0
+      },
+      "wrong_direction": {
+        "n": 0,
+        "caught": 0,
+        "missed": 0,
+        "lost": 0
+      }
+    }
+  },
+  "held_out": {
+    "calls": [
+      "NVDA-FY2026-Q4",
+      "NVDA-FY2027-Q1",
+      "NVDA-FY2027-Q2",
+      "NVDA-FY2027-Q3"
+    ],
+    "claims": 194,
+    "verdicts": {
+      "verified": 118,
+      "unverifiable": 69,
+      "false": 3,
+      "misleading": 4
+    },
+    "flags": {
+      "guidance_cut": 4
+    },
+    "false_alarms": 3,
+    "figures": 196,
+    "figures_captured": 164,
+    "drafts_rejected": {
+      "quote_not_in_transcript": 5,
+      "wrong_unit": 7,
+      "number_not_in_quote": 19,
+      "fails_schema": 3,
+      "unknown_segment": 3
+    },
+    "seeded_errors": {
+      "wrong_number": {
+        "n": 88,
+        "caught": 74,
+        "missed": 4,
+        "lost": 10
+      },
+      "rounded_up": {
+        "n": 57,
+        "caught": 45,
+        "missed": 10,
+        "lost": 2
+      },
+      "wrong_direction": {
+        "n": 36,
+        "caught": 33,
+        "missed": 0,
+        "lost": 3
+      }
+    }
+  }
+}

@@ -164,7 +164,7 @@ an XBRL fact (concept, period, dimensions), a table cell (table, row, column), o
 
 **V1 is done when stages 0–10 pass on transcripts.** Stage 11 is a stretch goal.
 
-**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted: 47 real claims from the NVDA Q3 FY26 CFO Commentary plus 7 synthetic spin cases (`eval/gold/`), review sheets in `eval/review/`; waiting on hand review and a full call transcript for Q&A claims. Stage 9 (resolver + spin rules) done (2026-12-12): 54/54 gold claims resolve to their labels (an upper bound, see D-046). Stage 10 (report) done (2026-12-14) on gold claims: `reports/`, every citation checked (83/83 resolve). Stage 8 (extraction) built (2026-12-23): the rules extractor is scored on 12 quarters, 4 of them unseen (README); the LLM extractor is built and tested against a fake endpoint, and a live score waits on an API key.
+**Progress**: Stages 0–6 done (2026-12-10). Stage 7 (gold set) drafted: 47 real claims from the NVDA Q3 FY26 CFO Commentary plus 7 synthetic spin cases (`eval/gold/`), review sheets in `eval/review/`; waiting on hand review and a full call transcript for Q&A claims. Stage 9 (resolver + spin rules) done (2026-12-12): 54/54 gold claims resolve to their labels (an upper bound, see D-046). Stage 10 (report) done (2026-12-14) on gold claims: `reports/`, every citation checked (83/83 resolve). Stage 8 (extraction) built (2026-12-23): the rules extractor is scored on 12 quarters, 4 of them unseen (README); the LLM extractor is scored on the same quarters with a live model (D-053).
 
 ### First test case
 
