@@ -1,0 +1,8 @@
+SYNTHETIC TEST TRANSCRIPT. Written by the SpinCheck project to test spin detection.
+Nothing below was said on a real call. Numbers are checked against real SEC filings.
+
+Prepared Remarks:
+
+Test Speaker -- Chief Financial Officer
+
+Gross margin expanded nearly 12 points sequentially.

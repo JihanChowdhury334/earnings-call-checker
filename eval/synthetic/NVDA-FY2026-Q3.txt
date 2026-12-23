@@ -1,0 +1,14 @@
+SYNTHETIC TEST TRANSCRIPT. Written by the SpinCheck project to test spin detection.
+Nothing below was said on a real call. Numbers are checked against real SEC filings.
+
+Prepared Remarks:
+
+Test Speaker -- Chief Financial Officer
+
+Revenue grew 63% from a year ago.
+
+Revenue for the quarter was $59.0 billion.
+
+Operating expenses were $4.2 billion, well under control.
+
+Gaming revenue was up 30% from a year ago.

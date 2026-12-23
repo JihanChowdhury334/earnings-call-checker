@@ -1,0 +1,61 @@
+# Companies SpinCheck knows about. Edit this file to add one; no code changes needed.
+#
+# fiscal_calendar:
+#   type: weeks_52_53  -> year ends on the last <weekday> of <year_end_month>
+#                         (52-week years, with an extra 53rd week every 5-6 years;
+#                         extra_week_quarter says which quarter gets 14 weeks then,
+#                         as observed in the company's filings)
+#   type: month_end    -> year ends on the last day of <year_end_month>
+# The fiscal year is named after the calendar year in which it ends
+# (NVIDIA's year ending 2026-01-25 is "fiscal 2026").
+#
+# segments: canonical segment id -> row label used in the company's earnings tables.
+
+NVDA:
+  name: NVIDIA Corporation
+  cik: 1045810
+  cfo_name: Colette Kress
+  fiscal_calendar: {type: weeks_52_53, year_end_month: 1, year_end_weekday: sunday, extra_week_quarter: 4}
+  segments:
+    data_center: Data Center
+    data_center_compute: Compute
+    data_center_networking: Networking
+    gaming: Gaming
+    professional_visualization: Professional Visualization
+    automotive: Automotive
+    oem_and_other: OEM and Other
+    compute_and_networking: Compute & Networking
+    graphics: Graphics
+
+AAPL:
+  name: Apple Inc.
+  cik: 320193
+  cfo_name: null
+  fiscal_calendar: {type: weeks_52_53, year_end_month: 9, year_end_weekday: saturday, extra_week_quarter: 1}
+  segments:
+    iphone: iPhone
+    mac: Mac
+    ipad: iPad
+    wearables_home_accessories: Wearables, Home and Accessories
+    services: Services
+
+MSFT:
+  name: Microsoft Corporation
+  cik: 789019
+  cfo_name: null
+  fiscal_calendar: {type: month_end, year_end_month: 6}
+  segments:
+    productivity_and_business_processes: Productivity and Business Processes
+    intelligent_cloud: Intelligent Cloud
+    more_personal_computing: More Personal Computing
+
+AMD:
+  name: Advanced Micro Devices, Inc.
+  cik: 2488
+  cfo_name: null
+  fiscal_calendar: {type: weeks_52_53, year_end_month: 12, year_end_weekday: saturday, extra_week_quarter: 4}
+  segments:
+    data_center: Data Center
+    client: Client
+    gaming: Gaming
+    embedded: Embedded

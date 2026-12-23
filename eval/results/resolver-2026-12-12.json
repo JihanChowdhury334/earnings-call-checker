@@ -1,0 +1,60 @@
+{
+  "stage": "resolver",
+  "git_commit": "2dad77a",
+  "gold_files": [
+    "eval/gold/NVDA-FY2026-Q3.jsonl",
+    "eval/gold/NVDA-synthetic.jsonl"
+  ],
+  "reviewed_only": false,
+  "n": 54,
+  "exact_match": 1.0,
+  "status_match": 1.0,
+  "flags": {
+    "rounding_up": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "cherry_picked_comparison": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "non_gaap_gap": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "guidance_cut": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "confusion": [
+    {
+      "expected": "false",
+      "actual": "false",
+      "count": 1
+    },
+    {
+      "expected": "misleading",
+      "actual": "misleading",
+      "count": 4
+    },
+    {
+      "expected": "verified",
+      "actual": "verified",
+      "count": 49
+    }
+  ],
+  "mismatches": []
+}
