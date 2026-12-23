@@ -159,6 +159,7 @@ def _rows(
     ctx: CallContext, label: str, period: FiscalPeriod
 ) -> Iterator[tuple[EarningsDocument, Figure]]:
     want = normalize_label(label)
+    want_text = label.casefold()
     for doc in ctx.documents:
         for table in doc.tables:
             for v in table.values:
@@ -168,6 +169,8 @@ def _rows(
                     continue  # cash-flow "changes in" rows are movements, not balances
                 if column_period(v.column_label, ctx.calendar) != period:
                     continue
+                if table.scale is None and v.suffix != "%" and "per share" not in want_text:
+                    continue  # unknown units are refused, not guessed (D-027, F-017)
                 value = doc.cell_value(table, v)
                 scale = value / v.number if v.number else 1.0
                 unit = Unit.PERCENT if v.suffix in ("%",) else Unit.USD

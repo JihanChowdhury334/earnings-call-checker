@@ -98,6 +98,10 @@ class _Draft:
         )
 
 
+def _is_money(unit: Unit) -> bool:
+    return unit in (Unit.USD, Unit.USD_PER_SHARE)
+
+
 def _unverifiable(why: str, rule: str) -> _Draft:
     return _Draft(VerdictStatus.UNVERIFIABLE, [why], rules=[rule])
 
@@ -163,7 +167,9 @@ def _level(claim: Claim, ctx: CallContext) -> _Draft:
             "R-LEVEL-NOT-FOUND",
         )
     stated = v.base_value
-    step = stated_step(v.number, claim.source_span.quote, v.scale.multiplier)
+    step = stated_step(
+        v.number, claim.source_span.quote, v.scale.multiplier, money=_is_money(v.unit)
+    )
     fav = FAVORABLE[claim.metric]
 
     def check(f: Figure) -> Match:
@@ -334,7 +340,9 @@ def _change(claim: Claim, ctx: CallContext) -> _Draft:
             )
             if claim.direction is Direction.DOWN and stated > 0:
                 stated = -stated  # "down 1%" said with a positive number
-            step = stated_step(claim.value.number, claim.source_span.quote)
+            step = stated_step(
+                claim.value.number, claim.source_span.quote, money=_is_money(claim.value.unit)
+            )
             if ch.unit not in PERCENT_UNITS:
                 step *= claim.value.scale.multiplier
             result = compare(
@@ -365,6 +373,11 @@ def _direction_only(d: _Draft, claim: Claim, ch: _Change, src: str) -> None:
     d.rules.append("R-DIRECTION")
     if actual is claim.direction:
         d.explanation.append(f"{src}: {actual.value}, as said.")
+    elif actual is Direction.FLAT and abs(ch.value) <= ch.precision:
+        # Both figures print the same; the move is hidden by their rounding (F-018).
+        d.status = VerdictStatus.UNVERIFIABLE
+        d.rules.append("R-DIRECTION-WITHIN-ROUNDING")
+        d.explanation.append(f"{src}: too small to see at the precision the filings print.")
     else:
         d.status = VerdictStatus.FALSE
         d.explanation.append(
@@ -452,7 +465,8 @@ def _guidance(claim: Claim, ctx: CallContext) -> _Draft:
     if claim.guidance_range is not None:
         g = claim.guidance_range
         mult = g.scale.multiplier
-        step = min(stated_step(g.low, quote, mult), stated_step(g.high, quote, mult))
+        money = _is_money(g.unit)
+        step = min(stated_step(n, quote, mult, money=money) for n in (g.low, g.high))
         ok = all(
             compare(s, o, step=step, approximation=claim.approximation, favorable=0).match
             is Match.OK
@@ -461,7 +475,8 @@ def _guidance(claim: Claim, ctx: CallContext) -> _Draft:
         m = Match.OK if ok else Match.WRONG
     else:
         assert claim.value is not None
-        step = stated_step(claim.value.number, quote, claim.value.scale.multiplier)
+        v = claim.value
+        step = stated_step(v.number, quote, v.scale.multiplier, money=_is_money(v.unit))
         m = compare(
             claim.value.base_value,
             item.midpoint,

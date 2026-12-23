@@ -32,17 +32,24 @@ FAVORABLE: dict[Metric, int] = {
     Metric.OTHER: 0,
 }
 
-_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_NUMBER = re.compile(r"(?P<money>\$)?(?P<n>\d[\d,]*(?:\.\d+)?)")
 
 
-def stated_step(number: float, quote: str, multiplier: float = 1.0) -> float:
+def stated_step(
+    number: float, quote: str, multiplier: float = 1.0, *, money: bool | None = None
+) -> float:
     """The size of the last digit the speaker said, in base units.
 
     Read from the quote, because 57.0 and 57 are the same float but not the same claim.
+    `money` says whether the number is a dollar amount, so that in "$3.0 billion, down 3%"
+    the 3% isn't read at the precision of the $3.0 (F-016). None: take the first match.
     """
     target = abs(number)
-    for m in _NUMBER.finditer(quote):
-        text = m.group().replace(",", "")
+    matches = list(_NUMBER.finditer(quote))
+    if money is not None:
+        matches.sort(key=lambda m: bool(m["money"]) is not money)  # right kind first
+    for m in matches:
+        text = m["n"].replace(",", "")
         try:
             if float(text) == target:
                 decimals = len(text.split(".")[1]) if "." in text else 0
