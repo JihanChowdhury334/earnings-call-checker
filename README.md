@@ -85,8 +85,9 @@ F-023](FAILURES.md)).
   one and the commentary didn't say so. It may have been explained on the call.
 
 Reproduce the rules column with `uv run spincheck eval-pipeline`. Adding `--extractor llm` before
-the command runs the other one; it needs `LLM_API_KEY`, may vary slightly
-between runs. Developing and scoring it cost $1.42 in model calls. Raw output: [rules](eval/results/pipeline-rules.json), [LLM](eval/results/pipeline-llm.json).
+the command scores the LLM instead. That needs `LLM_API_KEY`, and results may vary slightly
+between runs; developing and scoring it cost $1.42 in model calls. Raw output:
+[rules](eval/results/pipeline-rules.json), [LLM](eval/results/pipeline-llm.json).
 
 ### Limits
 
